@@ -1,0 +1,102 @@
+import { MODULE, COLORS, BASES, AVAILABLE_BASES, BASE_DIMS, ENGRAVING, MISSING_FRACTIONS } from './config.js';
+import { canPlace, fmt, slotCount } from './compat.js';
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const colorOf = (id) => COLORS.find((c) => c.id === id) || COLORS[0];
+const swatchStyle = (c) => c.stripe
+  ? `background:repeating-linear-gradient(135deg,${c.hex} 0 4px,${c.stripe} 4px 7px)` : `background:${c.hex}`;
+const ico = {
+  plus: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  lock: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5.2a2.5 2.5 0 015 0V7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>',
+  check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+
+export function moduleLabel(i, n) { return n > 4 ? `${i < n / 2 ? 'Traseira' : 'Frontal'} ${(i % (n / 2)) + 1}` : `Módulo ${i + 1}`; }
+
+/* ---------------- 1. Bases ---------------- */
+function baseGrid(n) {
+  const rows = n > 4 ? 2 : 1, cols = n / rows; const w = 14, h = rows === 2 ? 18 : 30;
+  let r = ''; for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) r += `<rect x="${x * (w + 1.5)}" y="${y * (h + 1.5)}" width="${w}" height="${h}" rx="2.4"/>`;
+  return `<svg class="mini" viewBox="0 0 ${cols * (w + 1.5)} ${rows * (h + 1.5)}" aria-hidden="true">${r}</svg>`;
+}
+export function stepBase(s, a) {
+  return `<h2>Escolha o tamanho da base</h2><p class="lead">Cada módulo mede 72,4 × 192,9 mm. As divisórias entre módulos fazem parte da estrutura e são fixas.</p>
+  <div class="grid bases">${[1, ...BASES].map((n) => {
+    const ok = AVAILABLE_BASES.includes(n), on = s.base === n, d = BASE_DIMS[n];
+    return `<button class="card base ${on ? 'on' : ''}" data-act="base" data-n="${n}" ${ok ? '' : 'disabled'} aria-pressed="${on}">
+      ${baseGrid(n)}<b>${n} ${n === 1 ? 'módulo' : 'módulos'}</b><span>${d.catalog}</span>${ok ? '' : `<em>${ico.lock} modelo 3D pendente</em>`}</button>`; }).join('')}</div>`;
+}
+
+/* ---------------- 2. Open Sets ---------------- */
+function pieceSvg(p) {
+  const w = p.w, d = p.d;
+  return `<svg class="psvg" viewBox="${-w / 2} ${-d / 2} ${w} ${d}" aria-hidden="true"><path fill-rule="evenodd" fill="var(--plate)" d="M${-w / 2} ${-d / 2}H${w / 2}V${d / 2}H${-w / 2}Z ${p.holePaths.join(' ')}"/></svg>`;
+}
+function depthBar(m, cat) {
+  const total = MODULE.innerD; let used = 0;
+  const segs = m.slots.map((id, i) => { if (!id) return ''; const p = cat[id]; used += p.d;
+    const c = colorOf(m.colors[i]); return `<i style="flex:${p.d};${swatchStyle(c)}" title="${esc(p.model)} ${p.frac}: ${fmt(p.d)} mm"></i>`; }).join('');
+  return `<div class="depth" role="img" aria-label="Ocupação do módulo"><div class="bar">${segs}<i class="free" style="flex:${Math.max(0, total - used)}"></i></div>
+    <small>${fmt(used, 1)} de ${fmt(total, 1)} mm de profundidade útil · livre ${fmt(Math.max(0, total - used), 1)} mm</small></div>`;
+}
+export function stepOpen(s, a, cat) {
+  const mi = s.selection?.mod ?? 0, m = s.modules[mi], n = s.modules.length;
+  const repl = s.selection?.slot ?? null;
+  const chips = s.modules.map((mm, i) => `<button class="chip ${i === mi ? 'on' : ''}" data-act="selmod" data-i="${i}">${moduleLabel(i, n)}<small>${mm.slots.filter(Boolean).length ? mm.frac + ' · ' + mm.slots.filter(Boolean).length : 'vazio'}</small></button>`).join('');
+  const groups = ['1/3', '1/5'].map((f) => {
+    const items = Object.values(cat).filter((p) => p.frac === f);
+    return `<h3>${f} do módulo <small>${fmt(items[0].d)} × ${fmt(items[0].w)} mm · ${f === '1/3' ? 3 : 5} por módulo</small></h3><div class="grid pieces">${items.map((p) => {
+      const r = canPlace(m, p, cat, repl);
+      const full = !r.ok && r.detail?.axis === 'd';
+      return `<article class="card piece ${r.ok ? '' : 'no'}">${pieceSvg(p)}
+        <b>${esc(p.model)}</b><span>${esc(p.desc)}</span><small>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)} mm</small>
+        ${r.ok ? `<div class="acts"><button data-act="add" data-id="${p.id}" class="pri">${ico.plus}${repl !== null ? 'Trocar peça' : 'Adicionar'}</button>
+          <button data-act="fill" data-id="${p.id}">Preencher módulo</button><button data-act="all" data-id="${p.id}">Todos os módulos</button></div>`
+        : `<p class="why">${ico.lock}<span>${esc(r.detail?.short || r.reason)}</span></p>
+          ${full ? '' : `<div class="acts"><button data-act="all" data-id="${p.id}">Aplicar nos módulos compatíveis</button></div>`}`}
+      </article>`; }).join('')}</div>`; }).join('');
+  const why = new Map(); Object.values(cat).forEach((p) => { const r = canPlace(m, p, cat, repl); if (!r.ok && !why.has(r.detail?.axis)) why.set(r.detail?.axis, r.reason); });
+  const whyBox = why.size ? `<div class="note why-box">${ico.lock}<span><b>Por que algumas peças estão bloqueadas</b><br>${[...why.values()].map(esc).join('<br>')}</span></div>` : '';
+  const missing = MISSING_FRACTIONS.map((x) => `<div class="note">${ico.lock}<span><b>${x.label}</b> — ${esc(x.why)}</span></div>`).join('');
+  return `<h2>Escolha os Open Sets</h2><p class="lead">Selecione um módulo (aqui ou no 3D) e adicione as peças. O sistema calcula o encaixe com as medidas reais antes de liberar cada opção.</p>
+  <div class="chips" role="tablist">${chips}</div>${depthBar(m, cat)}${whyBox}
+  ${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots[repl]].model)} ${cat[m.slots[repl]].frac}</b></span><button data-act="remove">Remover</button></div>` : ''}
+  <div class="rowbtns"><button data-act="clearmod" ${m.slots.some(Boolean) ? '' : 'disabled'}>Esvaziar módulo</button></div>${groups}${missing}`;
+}
+
+/* ---------------- 3. Cores ---------------- */
+export function stepColors(s, a, cat) {
+  const placed = [];
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) placed.push({ mi, si, id, c: m.colors[si] }); }));
+  if (!placed.length) return `<h2>Personalize as cores</h2><p class="lead">Adicione ao menos um Open Set na etapa anterior.</p><button class="pri" data-act="goto" data-step="2">Voltar aos Open Sets</button>`;
+  const sel = s.selection && s.selection.slot !== null ? s.selection : null;
+  const cur = sel ? s.modules[sel.mod].colors[sel.slot] : s.activeColor;
+  const sw = COLORS.map((c) => `<button class="sw ${c.id === cur ? 'on' : ''}" data-act="color" data-c="${c.id}" aria-label="${c.name}" title="${c.name}" style="${swatchStyle(c)}"><span>${c.name}</span></button>`).join('');
+  const list = placed.map((p) => { const on = sel && sel.mod === p.mi && sel.slot === p.si; const c = colorOf(p.c);
+    return `<button class="pl ${on ? 'on' : ''}" data-act="selpiece" data-mi="${p.mi}" data-si="${p.si}"><i style="${swatchStyle(c)}"></i><span>${esc(cat[p.id].model)} ${cat[p.id].frac}</span><small>${moduleLabel(p.mi, s.modules.length)}</small></button>`; }).join('');
+  return `<h2>Personalize as cores</h2><p class="lead">${sel ? `Peça selecionada: <b>${esc(cat[s.modules[sel.mod].slots[sel.slot]].model)}</b>. ` : 'Selecione uma peça no 3D ou na lista. '}Cada Open Set tem a sua própria cor.</p>
+  <div class="sws">${sw}</div>
+  <div class="rowbtns"><button data-act="colorscope" data-scope="module" ${sel ? '' : 'disabled'}>Aplicar ao módulo todo</button><button data-act="colorscope" data-scope="all">Aplicar a todas as peças</button></div>
+  <h3>Peças do set</h3><div class="plist">${list}</div>
+  <p class="foot">As listras são uma aproximação visual; o padrão exato está pendente de confirmação.</p>`;
+}
+
+/* ---------------- 4. Gravação ---------------- */
+export function stepEngrave(s) {
+  return `<h2>Gravação personalizada</h2><p class="lead">Digite o texto que será gravado no seu MAD.U SET. Ele aparece na hora no modelo 3D.</p>
+  <label class="fld" for="eng"><span>Texto da gravação</span><input id="eng" type="text" maxlength="${ENGRAVING.maxChars}" value="${esc(s.engraving)}" placeholder="Ex.: LABORATÓRIO CENTRAL" autocomplete="off"><em id="engc">${s.engraving.length}/${ENGRAVING.maxChars}</em></label>
+  <div class="note warn">${ico.lock}<span><b>Posição provisória.</b> Os GLBs não trazem a área de gravação. O texto está na face frontal da base, em capitais. Preciso do local, da fonte e do limite de caracteres reais para fechar esta etapa.</span></div>`;
+}
+
+/* ---------------- 5. Resumo ---------------- */
+export function stepSummary(s, a, cat, img) {
+  const n = s.modules.length; const rows = []; let total = 0;
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++;
+    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td></tr>`); }));
+  const bs = BASE_DIMS[s.base];
+  return `<h2>Resumo da configuração</h2>
+  ${img ? `<img class="snap" src="${img}" alt="Visualização final do seu MAD.U SET">` : ''}
+  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravação</dt><dd>${s.engraving ? esc(s.engraving.toUpperCase()) : '—'}</dd></div></dl>
+  ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
+  <div class="rowbtns stack"><button class="pri big" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
+}

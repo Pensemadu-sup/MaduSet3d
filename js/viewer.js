@@ -1,0 +1,243 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { MODULE, COLORS, BASE_COLOR } from './config.js';
+import { loadModuleGeo, loadBase, loadPieceGeo } from './data.js';
+import { slotOffsets } from './compat.js';
+
+const SEL = new THREE.Color('#7B75B1');
+const TOP_Y = 27.5;
+const MOD_Y = 6.45 + MODULE.h / 2;
+const ease = (t) => 1 - Math.pow(1 - t, 3);
+
+export class Viewer {
+  constructor(el, { catalog, onPick }) {
+    this.el = el; this.catalog = catalog; this.onPick = onPick;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    el.appendChild(this.renderer.domElement);
+    this.renderer.domElement.style.touchAction = 'none';
+
+    this.scene = new THREE.Scene();
+    const pm = new THREE.PMREMGenerator(this.renderer);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.camera = new THREE.PerspectiveCamera(32, 1, 1, 6000);
+    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls.enableDamping = true; this.controls.dampingFactor = 0.08;
+    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.screenSpacePanning = true;
+    this.controls.addEventListener('start', () => { this.tween = null; });
+
+    const key = new THREE.DirectionalLight('#fff4e6', 2.2);
+    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.6;
+    this.key = key; this.scene.add(key, key.target);
+    this.scene.add(new THREE.HemisphereLight('#ffffff', '#d9cfc7', 0.55));
+    const fill = new THREE.DirectionalLight('#dfe6ff', 0.6); fill.position.set(-400, 300, -300); this.scene.add(fill);
+
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.ShadowMaterial({ opacity: 0.2 }));
+    this.ground.rotation.x = -Math.PI / 2; this.ground.position.y = 3.45; this.ground.receiveShadow = true;
+    this.scene.add(this.ground);
+
+    this.root = new THREE.Group(); this.scene.add(this.root);
+    this.matCache = new Map(); this.texCache = new Map();
+    this.baseMat = new THREE.MeshStandardMaterial({ color: BASE_COLOR, roughness: 0.6, metalness: 0 });
+    this.pieces = new Map();     // "mod:slot" -> Mesh
+    this.pickers = [];           // caixas invisíveis, uma por módulo
+    this.ghosts = new THREE.Group(); this.root.add(this.ghosts);
+    this.outline = null; this.baseN = null; this.bounds = { w: 300, d: 200, cx: 0, cz: 0 };
+
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize();
+    this.bindPointer();
+    this.loop = this.loop.bind(this); this.clock = new THREE.Clock(); requestAnimationFrame(this.loop);
+  }
+
+  resize() {
+    const w = this.el.clientWidth || 300, h = this.el.clientHeight || 300;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = '100%'; this.renderer.domElement.style.height = '100%';
+    this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    if (this.baseN && !this.userMoved) this.setView(this.currentView || 'persp', false);
+  }
+
+  /* ---------- base ---------- */
+  async setBase(n) {
+    if (this.baseN === n) return;
+    const [base, modGeo] = await Promise.all([loadBase(n), this.modGeo ? this.modGeo : (this.modGeo = loadModuleGeo())]);
+    const mg = await modGeo;
+    this.clearAll();
+    this.baseN = n; this.layout = base.centers;
+    if (base.fusedGeo) {
+      const m = new THREE.Mesh(base.fusedGeo, this.baseMat); m.castShadow = m.receiveShadow = true; this.root.add(m);
+    } else {
+      const plate = new THREE.Mesh(base.plateGeo, this.baseMat); plate.castShadow = plate.receiveShadow = true; this.root.add(plate);
+      for (const [x, z] of base.centers) {
+        const m = new THREE.Mesh(mg, this.baseMat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; this.root.add(m);
+      }
+    }
+    const inv = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    base.centers.forEach(([x, z], i) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(MODULE.outerW, MODULE.h, MODULE.outerD), inv);
+      p.position.set(x, MOD_Y, z); p.userData.mod = i; this.root.add(p); this.pickers.push(p);
+    });
+    const xs = base.centers.map((c) => c[0]), zs = base.centers.map((c) => c[1]);
+    const w = Math.max(...xs) - Math.min(...xs) + MODULE.outerW, d = Math.max(...zs) - Math.min(...zs) + MODULE.outerD;
+    this.bounds = { w, d, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2 };
+    const r = Math.max(w, d) * 0.75;
+    Object.assign(this.key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 2500 });
+    this.key.shadow.camera.updateProjectionMatrix();
+    this.key.position.set(this.bounds.cx - r * 0.6, 900, this.bounds.cz + r * 0.9); this.key.target.position.set(this.bounds.cx, 0, this.bounds.cz);
+    this.controls.minDistance = r * 0.5; this.controls.maxDistance = r * 6;
+    this.userMoved = false; this.setView('persp', false);
+  }
+  clearAll() {
+    for (const c of [...this.root.children]) if (c !== this.ghosts) this.root.remove(c);
+    this.pieces.clear(); this.pickers = []; this.clearGhosts(); this.engrave = null; this.outline = null;
+  }
+
+  /* ---------- peças ---------- */
+  colorMat(colorId, selected) {
+    const k = colorId + (selected ? ':s' : '');
+    if (this.matCache.has(k)) return this.matCache.get(k);
+    const c = COLORS.find((x) => x.id === colorId) || COLORS[0];
+    const m = new THREE.MeshStandardMaterial({ color: c.hex, roughness: 0.42, metalness: 0, envMapIntensity: 0.8 });
+    if (c.stripe) m.map = this.stripeTex(c);
+    if (selected) { m.emissive = SEL.clone(); m.emissiveIntensity = 0.38; }
+    this.matCache.set(k, m); return m;
+  }
+  stripeTex(c) {
+    if (this.texCache.has(c.id)) return this.texCache.get(c.id);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 128; const g = cv.getContext('2d');
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, 128, 128);          // cor base vem do material (hex)
+    g.strokeStyle = c.stripe; g.lineWidth = 9; g.globalAlpha = 0.9;
+    for (let i = -128; i < 256; i += 32) { g.beginPath(); g.moveTo(i, 128); g.lineTo(i + 128, 0); g.stroke(); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    this.texCache.set(c.id, t); return t;
+  }
+  /** Sincroniza o estado (módulos/slots/cores/seleção) com a cena. */
+  async sync(state) {
+    if (!this.baseN) return;
+    const want = new Map();
+    state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`${mi}:${si}`, { id, color: m.colors[si], mi, si, frac: m.frac }); }));
+    for (const [k, mesh] of this.pieces) {
+      const w = want.get(k);
+      if (!w || mesh.userData.id !== w.id) { this.root.remove(mesh); this.pieces.delete(k); }
+    }
+    const jobs = [];
+    for (const [k, w] of want) {
+      let mesh = this.pieces.get(k);
+      if (!mesh) {
+        jobs.push(loadPieceGeo(w.id).then((geo) => {
+          if (this.pieces.has(k)) return;
+          const m = new THREE.Mesh(geo, this.colorMat(w.color, false));
+          m.castShadow = m.receiveShadow = true; m.userData = { id: w.id, mod: w.mi, slot: w.si, born: performance.now() };
+          const [cx, cz] = this.layout[w.mi]; m.position.set(cx, 0, cz + slotOffsets(w.frac)[w.si]);
+          m.userData.baseY = 0; this.root.add(m); this.pieces.set(k, m); this.paint(m, w, state);
+        }));
+      } else this.paint(mesh, w, state);
+    }
+    await Promise.all(jobs);
+    for (const [k, m] of this.pieces) { const w = want.get(k); if (w) this.paint(m, w, state); }
+    this.updateSelection(state);
+  }
+  paint(mesh, w, state) {
+    const s = state.selection; const sel = s && s.mod === w.mi && s.slot === w.si;
+    mesh.material = this.colorMat(w.color, sel);
+  }
+
+  /* ---------- seleção e guias ---------- */
+  clearGhosts() { while (this.ghosts.children.length) { const c = this.ghosts.children.pop(); c.geometry.dispose(); } }
+  updateSelection(state) {
+    const s = state.selection; this.clearGhosts();
+    if (this.outline) { this.root.remove(this.outline); this.outline.geometry.dispose(); this.outline = null; }
+    if (!s || !this.layout) return;
+    const [cx, cz] = this.layout[s.mod];
+    const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(MODULE.outerW + 0.8, MODULE.h + 0.8, MODULE.outerD + 0.8));
+    this.outline = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: SEL, transparent: true, opacity: 0.95 }));
+    this.outline.position.set(cx, MOD_Y, cz); this.root.add(this.outline);
+    const m = state.modules[s.mod];
+    if (m.frac) {   // guias dos slots livres
+      const d = m.frac === '1/3' ? 62.46 : 37.37;
+      slotOffsets(m.frac).forEach((off, i) => {
+        if (m.slots[i]) return;
+        const hw = 69.41 / 2 - 0.6, hd = d / 2 - 0.6;
+        const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: SEL, dashSize: 3, gapSize: 2.2 }));
+        l.computeLineDistances(); l.position.set(cx, TOP_Y - 3, cz + off); this.ghosts.add(l);
+      });
+    }
+  }
+
+  /* ---------- gravação ---------- */
+  setEngraving(text, enabled = true) {
+    if (this.engrave) { this.root.remove(this.engrave); this.engrave.geometry.dispose(); this.engrave.material.map?.dispose(); this.engrave.material.dispose(); this.engrave = null; }
+    const t = (text || '').trim(); if (!t || !enabled || !this.baseN) return;
+    const maxW = Math.min(this.bounds.w - 14, 170), H = 9;
+    const cv = document.createElement('canvas'); cv.width = 1536; cv.height = Math.round(1536 * H / maxW);
+    const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    let fs = cv.height * 0.72; g.font = `700 ${fs}px Poppins, system-ui, sans-serif`;
+    const tw = g.measureText(t.toUpperCase()).width; if (tw > cv.width * 0.96) fs *= (cv.width * 0.96) / tw;
+    g.font = `700 ${fs}px Poppins, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(40,36,42,0.78)'; g.fillText(t.toUpperCase(), cv.width / 2, cv.height / 2 + fs * 0.04);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const wCm = Math.min(maxW, (g.measureText(t.toUpperCase()).width / cv.width) * maxW + 4);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(maxW, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    const zFront = this.bounds.cz + this.bounds.d / 2 + 0.08;
+    mesh.position.set(this.bounds.cx, MOD_Y, zFront); this.root.add(mesh); this.engrave = mesh;
+  }
+
+  /* ---------- câmera ---------- */
+  setView(name, animate = true) {
+    this.currentView = name; const b = this.bounds; const fov = this.camera.fov * Math.PI / 180;
+    const r = Math.hypot(b.w, b.d) / 2;
+    const hfov = 2 * Math.atan(Math.tan(fov / 2) * this.camera.aspect);
+    const dist = (r * 1.12) / Math.tan(Math.min(fov, hfov) / 2);
+    const dirs = { persp: [0.62, 0.78, 1.0], top: [0, 1, 0.02], front: [0, 0.16, 1], side: [1, 0.16, 0] };
+    const v = new THREE.Vector3(...dirs[name]).normalize().multiplyScalar(name === 'top' ? dist * 0.92 : name === 'front' ? dist * 0.78 : dist * (name === 'persp' ? 0.86 : 0.78));
+    const target = new THREE.Vector3(b.cx, 15, b.cz);
+    const toPos = target.clone().add(v);
+    if (!animate) { this.camera.position.copy(toPos); this.controls.target.copy(target); this.camera.lookAt(target); this.controls.update(); this.tween = null; return; }
+    this.tween = { t0: performance.now(), dur: 650, fromP: this.camera.position.clone(), toP: toPos, fromT: this.controls.target.clone(), toT: target };
+  }
+  /* ---------- interação ---------- */
+  bindPointer() {
+    const dom = this.renderer.domElement; let down = null;
+    dom.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    dom.addEventListener('pointerup', (e) => {
+      if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
+      if (moved < 6 && dt < 600) this.onPick?.(this.pick(e));
+      else this.userMoved = true;
+    });
+    dom.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' || e.buttons) return; dom.style.cursor = this.pick(e) ? 'pointer' : 'grab';
+    });
+  }
+  pick(e) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    const rc = new THREE.Raycaster(); rc.setFromCamera(ndc, this.camera);
+    const hp = rc.intersectObjects([...this.pieces.values()], false)[0];
+    if (hp) return { mod: hp.object.userData.mod, slot: hp.object.userData.slot };
+    const hm = rc.intersectObjects(this.pickers, false)[0];
+    return hm ? { mod: hm.object.userData.mod, slot: null } : null;
+  }
+  snapshot() { this.renderer.render(this.scene, this.camera); return this.renderer.domElement.toDataURL('image/png'); }
+
+  loop() {
+    requestAnimationFrame(this.loop);
+    const now = performance.now();
+    if (this.tween) {
+      const k = Math.min(1, (now - this.tween.t0) / this.tween.dur), e = ease(k);
+      this.camera.position.lerpVectors(this.tween.fromP, this.tween.toP, e); this.controls.target.lerpVectors(this.tween.fromT, this.tween.toT, e);
+      if (k >= 1) this.tween = null;
+    }
+    for (const m of this.pieces.values()) { // entrada suave da peça
+      const age = (now - m.userData.born) / 380;
+      m.position.y = age < 1 ? (1 - ease(age)) * 14 : 0;
+    }
+    this.controls.update(); this.renderer.render(this.scene, this.camera);
+  }
+}

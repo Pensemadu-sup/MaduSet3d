@@ -1,0 +1,116 @@
+import { loadCatalog } from './data.js';
+import { Viewer } from './viewer.js';
+import { canPlace, nextFreeSlot, slotCount, fmt } from './compat.js';
+import { COLORS, ENGRAVING, MODULE } from './config.js';
+import * as UI from './ui.js';
+
+const $ = (q) => document.querySelector(q);
+const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
+const state = { base: null, modules: [], selection: null, activeColor: 'laranja', step: 1, engraving: '', snapshot: null };
+let catalog, viewer;
+const newModule = () => ({ frac: null, slots: [null, null, null, null, null], colors: [null, null, null, null, null] });
+
+/* ---------- toast ---------- */
+let tt; function toast(msg, kind = '') { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(tt); tt = setTimeout(() => (t.className = ''), 3800); }
+
+/* ---------- ações ---------- */
+async function chooseBase(n) {
+  const old = state.modules; state.base = n;
+  state.modules = Array.from({ length: n }, (_, i) => old[i] || newModule());
+  const dropped = old.slice(n).reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
+  if (state.selection && state.selection.mod >= n) state.selection = null;
+  $('#stage').classList.add('loading');
+  try { await viewer.setBase(n); } catch (e) { console.error(e); toast('Não foi possível carregar o modelo 3D desta base.', 'err'); }
+  $('#stage').classList.remove('loading');
+  state.selection = state.selection || { mod: 0, slot: null };
+  if (dropped) toast(`${dropped} peça(s) removida(s): a nova base tem menos módulos.`);
+  commit(); if (state.step === 1) { /* segue para Open Sets só pelo botão Continuar */ }
+}
+function place(mi, id, slot, silent = false) {
+  const m = state.modules[mi], p = catalog[id];
+  const r = canPlace(m, p, catalog, slot ?? null); if (!r.ok) { if (!silent) toast(r.reason, 'err'); return false; }
+  const others = m.slots.filter((x, i) => x && i !== slot).length;
+  let si = slot ?? null;
+  if (!m.frac || others === 0) { // módulo vazio (ou só com a peça trocada): a fração passa a ser a da nova peça
+    if (m.frac && m.frac !== p.frac) { m.slots.fill(null); m.colors.fill(null); si = null; }
+    m.frac = p.frac;
+  }
+  if (si === null) si = nextFreeSlot(m, p.frac);
+  if (si < 0 || si >= slotCount(p.frac)) { if (!silent) toast('Módulo cheio.', 'err'); return false; }
+  m.slots[si] = id; if (!m.colors[si]) m.colors[si] = state.activeColor; return si;
+}
+const A = {
+  base: (el) => chooseBase(+el.dataset.n),
+  selmod: (el) => { state.selection = { mod: +el.dataset.i, slot: null }; commit(); },
+  add: (el) => { const mi = state.selection?.mod ?? 0; const sl = state.selection?.slot; const si = place(mi, el.dataset.id, sl ?? null); if (si !== false) { state.selection = { mod: mi, slot: null }; commit(); } },
+  fill: (el) => { const mi = state.selection?.mod ?? 0; let c = 0; while (place(mi, el.dataset.id, null, true) !== false) c++; state.selection = { mod: mi, slot: null }; if (c) toast(`${c} peça(s) adicionada(s) ao módulo.`); commit(); },
+  all: (el) => { let ok = 0, skip = 0, c = 0; state.modules.forEach((m, mi) => { if (!canPlace(m, catalog[el.dataset.id], catalog).ok) { skip++; return; } ok++; while (place(mi, el.dataset.id, null, true) !== false) c++; });
+    toast(`${c} peça(s) em ${ok} módulo(s)` + (skip ? `; ${skip} ignorado(s) por incompatibilidade de fração ou espaço.` : '.'), skip ? '' : 'ok'); commit(); },
+  remove: () => { const s = state.selection; if (!s || s.slot === null) return; const m = state.modules[s.mod]; m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null; state.selection = { mod: s.mod, slot: null }; commit(); },
+  clearmod: () => { const s = state.selection; if (!s) return; Object.assign(state.modules[s.mod], newModule()); state.selection = { mod: s.mod, slot: null }; commit(); },
+  goto: (el) => go(+el.dataset.step),
+  color: (el) => { const id = el.dataset.c; state.activeColor = id; const s = state.selection; if (s && s.slot !== null) state.modules[s.mod].colors[s.slot] = id; else toast(`${COLORS.find((c) => c.id === id).name} será a cor das próximas peças.`); commit(); },
+  colorscope: (el) => { const s = state.selection; const id = state.activeColor;
+    state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
+  selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
+  reset: (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
+    el.dataset.arm = '';
+    state.modules = state.modules.map(newModule); state.engraving = ''; state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
+  cart: () => { const payload = buildPayload(); window.dispatchEvent(new CustomEvent('madu:add-to-cart', { detail: payload }));
+    if (window.MADU_CART && typeof window.MADU_CART.addItem === 'function') window.MADU_CART.addItem(payload);
+    toast('Configuração pronta. A integração com o carrinho da loja ainda precisa ser conectada.', 'ok'); },
+  copy: async () => { const txt = JSON.stringify(buildPayload(), null, 2); try { await navigator.clipboard.writeText(txt); toast('Configuração copiada.', 'ok'); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Configuração copiada.', 'ok'); } catch { toast('Não foi possível copiar automaticamente.', 'err'); } ta.remove(); } },
+};
+export function buildPayload() {
+  return { schema: 'madu-set-config/1', base: { modules: state.base },
+    modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si] }).filter(Boolean) })),
+    engraving: state.engraving || null, engravingPositionConfirmed: !ENGRAVING.provisional };
+}
+
+/* ---------- navegação ---------- */
+function canGo(step) { if (step === 1) return true; if (!state.base) return false; if (step >= 3 && !state.modules.some((m) => m.slots.some(Boolean))) return false; return true; }
+function go(step, force) {
+  if (!force && !canGo(step)) { toast(!state.base ? 'Escolha uma base primeiro.' : 'Adicione ao menos um Open Set primeiro.', 'err'); return; }
+  state.step = step;
+  if (step === 4) viewer.setView('front'); else if (step === 5) { viewer.setView('persp'); }
+  if (step === 5) { state.snapshot = null; commit(); requestAnimationFrame(() => { state.snapshot = viewer.snapshot(); render(); }); return; }
+  commit();
+}
+
+/* ---------- render ---------- */
+function render() {
+  const body = $('#panelBody'); const keepScroll = body.scrollTop;
+  const html = [UI.stepBase, UI.stepOpen, UI.stepColors, UI.stepEngrave, UI.stepSummary][state.step - 1](state, A, catalog, state.snapshot);
+  body.innerHTML = html; body.scrollTop = keepScroll;
+  $('#steps').innerHTML = STEPS.map((l, i) => `<button class="st ${state.step === i + 1 ? 'on' : ''} ${canGo(i + 1) ? '' : 'lock'}" data-act="goto" data-step="${i + 1}" aria-current="${state.step === i + 1}"><i>${i + 1}</i><span>${l}</span></button>`).join('');
+  const prev = $('#prev'), next = $('#next'); prev.disabled = state.step === 1; next.hidden = state.step === 5;
+  next.disabled = !canGo(state.step + 1); next.textContent = state.step === 4 ? 'Ver resumo' : 'Continuar';
+  const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
+  $('#app').classList.toggle('has-base', !!state.base);
+  $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
+  const inp = $('#eng'); if (inp) inp.oninput = () => { state.engraving = inp.value; $('#engc').textContent = `${inp.value.length}/${ENGRAVING.maxChars}`; viewer.setEngraving(state.engraving); };
+}
+function commit() { render(); viewer.sync(state); viewer.setEngraving(state.engraving, !!state.base); }
+
+/* ---------- boot ---------- */
+async function boot() {
+  try {
+    const c = document.createElement('canvas'); if (!(c.getContext('webgl2') || c.getContext('webgl'))) throw new Error('webgl');
+    catalog = await loadCatalog();
+    viewer = new Viewer($('#viewer'), { catalog, onPick: (p) => {
+      if (!state.base) return;
+      if (!p) { state.selection = null; commit(); return; }
+      state.selection = { mod: p.mod, slot: p.slot };
+      if (p.slot !== null) { const c = state.modules[p.mod].colors[p.slot]; if (c) state.activeColor = c; }
+      commit(); } });
+    document.fonts?.ready?.then(() => viewer.setEngraving(state.engraving));
+  } catch (e) { console.error(e); $('#viewer').innerHTML = '<div class="fallback"><b>Não foi possível iniciar o 3D.</b><span>Seu navegador precisa de WebGL. Tente atualizar o navegador ou abrir em outro.</span></div>'; return; }
+  document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { if (el.tagName === 'A') { /* download nativo */ if (!el.href) e.preventDefault(); return; } f(el); } });
+  $('#prev').onclick = () => go(state.step - 1, true);
+  $('#next').onclick = () => go(state.step + 1);
+  document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => viewer.setView(b.dataset.view)));
+  $('#resetTop').onclick = (e) => A.reset(e.currentTarget);
+  render(); $('#app').classList.remove('boot');
+}
+boot();
+window.__madu = { state, get viewer() { return viewer; } };
