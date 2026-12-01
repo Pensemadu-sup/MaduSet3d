@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MAD.U SET Configurador 3D</title>
+<meta name="description" content="Monte o seu MAD.U SET em 3D: escolha a base, os Open Sets, as cores e a gravação.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/styles.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="app" class="app boot">
+  <header class="top">
+    <a class="logo" href="#" aria-label="MAD.U SET"><span class="wm">MAD.U</span><span class="pill"><i></i><b>SET</b></span></a>
+    <nav id="steps" class="steps" aria-label="Etapas"></nav>
+    <span id="count" class="count"></span>
+    <button id="resetTop" class="ghost sm" type="button">Reiniciar</button>
+  </header>
+  <main class="main">
+    <section id="stage" class="stage" aria-label="Visualização 3D">
+      <div class="arch" aria-hidden="true"></div>
+      <div id="viewer" class="viewer"></div>
+      <div class="views" role="group" aria-label="Vistas">
+        <button data-view="persp" type="button">Perspectiva</button><button data-view="top" type="button">Superior</button>
+        <button data-view="front" type="button">Frontal</button><button data-view="side" type="button">Lateral</button>
+      </div>
+      <p class="hint">Arraste para girar · role ou pince para o zoom · clique numa peça para selecionar</p>
+      <div class="loader" aria-hidden="true"><i></i></div>
+      <div class="empty"><b>Comece escolhendo a base</b><span>O modelo 3D aparece aqui.</span></div>
+    </section>
+    <aside class="panel" aria-label="Personalização">
+      <div id="panelBody" class="panel-body"></div>
+      <footer class="panel-foot"><button id="prev" class="ghost" type="button">Voltar</button><button id="next" class="pri" type="button">Continuar</button></footer>
+    </aside>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+<noscript>Este configurador precisa de JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
