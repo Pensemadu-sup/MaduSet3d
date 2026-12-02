@@ -115,3 +115,17 @@ svg{display:block} .card em svg,.why svg,.note svg,.pri svg{width:14px;height:14
 .modbadge.grew{background:var(--lilac);color:#fff;transform:scale(1.06)} .modbadge.grew span{color:#efeaff}
 .app:not(.has-base) .modbadge{display:none}
 @media (max-width:900px){.views{right:auto;max-width:calc(100% - 120px)} .modbadge{top:auto;bottom:8px;right:8px;padding:6px 10px;min-width:0} .modbadge b{font-size:16px}}
+
+/* peça selecionada: barra de ação sobre o 3D (excluir bem visível) */
+.selbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:rgba(255,255,255,.96);color:#1E1B1F;box-shadow:0 12px 32px rgba(30,20,10,.28);z-index:4;animation:sbin .22s ease-out}
+.selbar[hidden]{display:none}
+.sb-dot{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1.5px #d8cbc3;flex:none}
+.sb-t{display:flex;flex-direction:column;line-height:1.2;min-width:0} .sb-t b{font-size:13px;white-space:nowrap} .sb-t small{font-size:11px;color:#6c6269;white-space:nowrap}
+.sb-del{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--err);color:#fff;font-weight:600;font-size:13px;flex:none;transition:background .2s,transform .15s}
+.sb-del:hover{background:#8f1d17} .sb-del:active{transform:scale(.97)} .sb-del svg{width:16px;height:16px}
+.sb-x{width:44px;height:44px;border-radius:50%;font-size:16px;color:#6c6269;flex:none} .sb-x:hover{background:#efe5df}
+@keyframes sbin{from{opacity:0;transform:translate(-50%,10px)}}
+.sel button.danger{background:var(--err);border-color:var(--err);color:#fff} .sel button.danger:hover{background:#8f1d17;border-color:#8f1d17}
+#toast.act{pointer-events:auto} .tact{margin-left:10px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;min-height:36px;border:1.5px solid currentColor}
+.depth small{display:block} .depth small.fit{margin-top:2px;color:var(--lilac-d)} .card small.left{color:var(--ok);font-weight:500}
+@media (max-width:900px){.selbar{bottom:64px;left:8px;right:8px;transform:none;justify-content:space-between;border-radius:22px;padding-left:12px;animation:none}}
