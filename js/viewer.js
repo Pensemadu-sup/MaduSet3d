@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { MODULE, COLORS, BASE_COLOR } from './config.js';
+import { MODULE, COLORS, BASE_COLOR, FRACTIONS } from './config.js';
 import { loadModuleGeo, loadBase, loadPieceGeo } from './data.js';
 import { slotOffsets } from './compat.js';
 
@@ -68,7 +68,7 @@ export class Viewer {
     if (this.baseN === n) return;
     const [base, modGeo] = await Promise.all([loadBase(n), this.modGeo ? this.modGeo : (this.modGeo = loadModuleGeo())]);
     const mg = await modGeo;
-    this.clearAll();
+    const prev = this.baseN; this.clearAll(true);
     this.baseN = n; this.layout = base.centers;
     if (base.fusedGeo) {
       const m = new THREE.Mesh(base.fusedGeo, this.baseMat); m.castShadow = m.receiveShadow = true; this.root.add(m);
@@ -91,11 +91,14 @@ export class Viewer {
     this.key.shadow.camera.updateProjectionMatrix();
     this.key.position.set(this.bounds.cx - r * 0.6, 900, this.bounds.cz + r * 0.9); this.key.target.position.set(this.bounds.cx, 0, this.bounds.cz);
     this.controls.minDistance = r * 0.5; this.controls.maxDistance = r * 6;
-    this.userMoved = false; this.setView('persp', false);
+    if (prev) { this.setView(this.currentView || 'persp', true, true); }   // expansão: câmera acompanha com suavidade
+    else { this.userMoved = false; this.setView('persp', false); }
   }
-  clearAll() {
-    for (const c of [...this.root.children]) if (c !== this.ghosts) this.root.remove(c);
-    this.pieces.clear(); this.pickers = []; this.clearGhosts(); this.engrave = null; this.outline = null;
+  clearAll(keepPieces = false) {
+    const keep = new Set([this.ghosts, ...(keepPieces ? this.pieces.values() : [])]);
+    for (const c of [...this.root.children]) if (!keep.has(c)) this.root.remove(c);
+    if (!keepPieces) this.pieces.clear();
+    this.pickers = []; this.clearGhosts(); this.engrave = null; this.outline = null;
   }
 
   /* ---------- peças ---------- */
@@ -135,12 +138,17 @@ export class Viewer {
           const m = new THREE.Mesh(geo, this.colorMat(w.color, false));
           m.castShadow = m.receiveShadow = true; m.userData = { id: w.id, mod: w.mi, slot: w.si, born: performance.now() };
           const [cx, cz] = this.layout[w.mi]; m.position.set(cx, 0, cz + slotOffsets(w.frac)[w.si]);
-          m.userData.baseY = 0; this.root.add(m); this.pieces.set(k, m); this.paint(m, w, state);
+          m.userData.tx = m.position.x; m.userData.tz = m.position.z;
+          this.root.add(m); this.pieces.set(k, m); this.paint(m, w, state);
         }));
       } else this.paint(mesh, w, state);
     }
     await Promise.all(jobs);
-    for (const [k, m] of this.pieces) { const w = want.get(k); if (w) this.paint(m, w, state); }
+    for (const [k, m] of this.pieces) { // reposiciona (a base pode ter mudado de layout) e repinta
+      const w = want.get(k); if (!w) continue;
+      const [cx, cz] = this.layout[w.mi]; m.userData.tx = cx; m.userData.tz = cz + slotOffsets(w.frac)[w.si];
+      this.paint(m, w, state);
+    }
     this.updateSelection(state);
   }
   paint(mesh, w, state) {
@@ -160,7 +168,7 @@ export class Viewer {
     this.outline.position.set(cx, MOD_Y, cz); this.root.add(this.outline);
     const m = state.modules[s.mod];
     if (m.frac) {   // guias dos slots livres
-      const d = m.frac === '1/3' ? 62.46 : 37.37;
+      const d = FRACTIONS[m.frac].depth;
       slotOffsets(m.frac).forEach((off, i) => {
         if (m.slots[i]) return;
         const hw = 69.41 / 2 - 0.6, hd = d / 2 - 0.6;
@@ -190,7 +198,7 @@ export class Viewer {
   }
 
   /* ---------- câmera ---------- */
-  setView(name, animate = true) {
+  setView(name, animate = true, refit = false) {
     this.currentView = name; const b = this.bounds; const fov = this.camera.fov * Math.PI / 180;
     const r = Math.hypot(b.w, b.d) / 2;
     const hfov = 2 * Math.atan(Math.tan(fov / 2) * this.camera.aspect);
@@ -234,9 +242,12 @@ export class Viewer {
       this.camera.position.lerpVectors(this.tween.fromP, this.tween.toP, e); this.controls.target.lerpVectors(this.tween.fromT, this.tween.toT, e);
       if (k >= 1) this.tween = null;
     }
-    for (const m of this.pieces.values()) { // entrada suave da peça
+    for (const m of this.pieces.values()) { // entrada suave da peça e deslizamento ao reorganizar
       const age = (now - m.userData.born) / 380;
       m.position.y = age < 1 ? (1 - ease(age)) * 14 : 0;
+      const u = m.userData;
+      if (u.tx !== undefined) { m.position.x += (u.tx - m.position.x) * 0.2; m.position.z += (u.tz - m.position.z) * 0.2;
+        if (Math.abs(u.tx - m.position.x) < 0.01 && Math.abs(u.tz - m.position.z) < 0.01) { m.position.x = u.tx; m.position.z = u.tz; } }
     }
     this.controls.update(); this.renderer.render(this.scene, this.camera);
   }

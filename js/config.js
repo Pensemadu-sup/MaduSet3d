@@ -29,14 +29,22 @@ export const COLORS = [
   { id: 'lilas-l',  name: 'Lilás c/ listras',   hex: '#9F629B', stripe: '#3A1A47' },
 ];
 export const BASE_COLOR = '#F3F1ED';   // bases brancas, como nas fotos de produto (GLB traz cinza escuro)
+// Só existem estes tamanhos de base. A expansão automática pula para o próximo (4 → 6, nunca 5).
 export const BASES = [2, 3, 4, 6, 8, 10, 12];
-export const AVAILABLE_BASES = [2, 3, 4, 8, 10, 12]; // 1 e 6 módulos: arquivos não enviados
-export const BASE_DIMS = { // catálogo MAD.U (cm) e medida real do GLB (mm)
-  1: { catalog: '—', note: 'modelo 3D não enviado' },
+export const AVAILABLE_BASES = BASES;
+export const PROVISIONAL_BASES = [6]; // 6 módulos: GLB não enviado; montado com 2 placas originais de 3 módulos
+export const BASE_DIMS = { // catálogo MAD.U
   2: { catalog: '14,5 × 19,3 cm' }, 3: { catalog: '22 × 19,3 cm' }, 4: { catalog: '29 × 19,3 cm' },
-  6: { catalog: '22 × 39 cm', note: 'modelo 3D não enviado' },
+  6: { catalog: '22 × 39 cm', note: 'montagem provisória' },
   8: { catalog: '29 × 39 cm' }, 10: { catalog: '36 × 39 cm' }, 12: { catalog: '44 × 39 cm' },
 };
 export const ENGRAVING = { maxChars: 24, provisional: true };
-export const FRACTIONS = { '1/3': { key: '3', label: '1/3' }, '1/5': { key: '5', label: '1/5' } };
-export const MISSING_FRACTIONS = [{ label: '1/2', why: 'Os modelos 3D dos Open Sets 1/2 (60, 32, 25, 20, 15 mm, 22×22 e Blister) não foram enviados.' }];
+// Frações do módulo: peças por módulo, passo entre peças (mm, medido nos GLBs / arquivos enviados) e profundidade.
+export const FRACTIONS = {
+  '1/2': { slots: 2, pitch: 93.7, depth: 93.61 },
+  '1/3': { slots: 3, pitch: 62.6, depth: 62.46 },
+  '1/5': { slots: 5, pitch: 37.5, depth: 37.37 },
+  '1/6': { slots: 6, pitch: 31.2, depth: 31.16 },
+};
+export const MAX_SLOTS = 6;
+export const MISSING_FRACTIONS = [];

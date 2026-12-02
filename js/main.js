@@ -1,20 +1,21 @@
 import { loadCatalog } from './data.js';
 import { Viewer } from './viewer.js';
 import { canPlace, nextFreeSlot, slotCount, fmt } from './compat.js';
+import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
-const state = { base: null, modules: [], selection: null, activeColor: 'laranja', step: 1, engraving: '', snapshot: null };
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, engraving: '', snapshot: null };
 let catalog, viewer;
-const newModule = () => ({ frac: null, slots: [null, null, null, null, null], colors: [null, null, null, null, null] });
+const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null) });
 
 /* ---------- toast ---------- */
 let tt; function toast(msg, kind = '') { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(tt); tt = setTimeout(() => (t.className = ''), 3800); }
 
 /* ---------- ações ---------- */
-async function chooseBase(n) {
+async function applyBase(n) {
   const old = state.modules; state.base = n;
   state.modules = Array.from({ length: n }, (_, i) => old[i] || newModule());
   const dropped = old.slice(n).reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
@@ -24,7 +25,15 @@ async function chooseBase(n) {
   $('#stage').classList.remove('loading');
   state.selection = state.selection || { mod: 0, slot: null };
   if (dropped) toast(`${dropped} peça(s) removida(s): a nova base tem menos módulos.`);
-  commit(); if (state.step === 1) { /* segue para Open Sets só pelo botão Continuar */ }
+  commit();
+}
+const chooseBase = async (n) => { state.initialBase = n; await applyBase(n); };
+async function expandTo(nb) { const from = state.base; await applyBase(nb); toast(`Estrutura ampliada: ${from} → ${nb} módulos.`, 'ok'); pulse(); }
+function pulse() { const b = $('#modbadge'); b.classList.add('grew'); setTimeout(() => b.classList.remove('grew'), 1600); }
+async function shrink() {
+  const r = compact(state.modules, catalog, state.initialBase); if (!r) return;
+  const from = state.base; state.modules = r.modules; await applyBase(r.target);
+  toast(`Estrutura reduzida: ${from} → ${r.target} módulos.`);
 }
 function place(mi, id, slot, silent = false) {
   const m = state.modules[mi], p = catalog[id];
@@ -42,27 +51,41 @@ function place(mi, id, slot, silent = false) {
 const A = {
   base: (el) => chooseBase(+el.dataset.n),
   selmod: (el) => { state.selection = { mod: +el.dataset.i, slot: null }; commit(); },
-  add: (el) => { const mi = state.selection?.mod ?? 0; const sl = state.selection?.slot; const si = place(mi, el.dataset.id, sl ?? null); if (si !== false) { state.selection = { mod: mi, slot: null }; commit(); } },
+  add: async (el) => {
+    const p = catalog[el.dataset.id], sel = state.selection;
+    if (sel && sel.slot !== null) { const si = place(sel.mod, p.id, sel.slot); if (si !== false) { state.selection = { mod: sel.mod, slot: null }; commit(); } return; }
+    let t = findTarget(state.modules, p, catalog, sel?.mod ?? 0), grew = false;
+    if (t < 0) {
+      const nb = nextBase(state.base);
+      if (!nb) { toast('Capacidade máxima: 12 módulos. Remova uma peça para continuar.', 'err'); return; }
+      const first = state.modules.length; await expandTo(nb); grew = true;
+      t = findTarget(state.modules, p, catalog, first);
+      if (t < 0) { toast('Não foi possível posicionar a peça.', 'err'); return; }
+    }
+    const si = place(t, p.id, null); if (si === false) return;
+    state.selection = { mod: t, slot: null }; commit();
+    if (!grew && sel && t !== sel.mod) toast(`Peça colocada no ${UI.moduleLabel(t, state.modules.length).toLowerCase()}, onde há espaço.`);
+  },
   fill: (el) => { const mi = state.selection?.mod ?? 0; let c = 0; while (place(mi, el.dataset.id, null, true) !== false) c++; state.selection = { mod: mi, slot: null }; if (c) toast(`${c} peça(s) adicionada(s) ao módulo.`); commit(); },
   all: (el) => { let ok = 0, skip = 0, c = 0; state.modules.forEach((m, mi) => { if (!canPlace(m, catalog[el.dataset.id], catalog).ok) { skip++; return; } ok++; while (place(mi, el.dataset.id, null, true) !== false) c++; });
     toast(`${c} peça(s) em ${ok} módulo(s)` + (skip ? `; ${skip} ignorado(s) por incompatibilidade de fração ou espaço.` : '.'), skip ? '' : 'ok'); commit(); },
-  remove: () => { const s = state.selection; if (!s || s.slot === null) return; const m = state.modules[s.mod]; m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null; state.selection = { mod: s.mod, slot: null }; commit(); },
-  clearmod: () => { const s = state.selection; if (!s) return; Object.assign(state.modules[s.mod], newModule()); state.selection = { mod: s.mod, slot: null }; commit(); },
+  remove: async () => { const s = state.selection; if (!s || s.slot === null) return; const m = state.modules[s.mod]; m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null; state.selection = { mod: s.mod, slot: null }; commit(); await shrink(); },
+  clearmod: async () => { const s = state.selection; if (!s) return; Object.assign(state.modules[s.mod], newModule()); state.selection = { mod: s.mod, slot: null }; commit(); await shrink(); },
   goto: (el) => go(+el.dataset.step),
   color: (el) => { const id = el.dataset.c; state.activeColor = id; const s = state.selection; if (s && s.slot !== null) state.modules[s.mod].colors[s.slot] = id; else toast(`${COLORS.find((c) => c.id === id).name} será a cor das próximas peças.`); commit(); },
   colorscope: (el) => { const s = state.selection; const id = state.activeColor;
     state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
-  reset: (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
+  reset: async (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = '';
-    state.modules = state.modules.map(newModule); state.engraving = ''; state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
+    state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.engraving = ''; state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
   cart: () => { const payload = buildPayload(); window.dispatchEvent(new CustomEvent('madu:add-to-cart', { detail: payload }));
     if (window.MADU_CART && typeof window.MADU_CART.addItem === 'function') window.MADU_CART.addItem(payload);
     toast('Configuração pronta. A integração com o carrinho da loja ainda precisa ser conectada.', 'ok'); },
   copy: async () => { const txt = JSON.stringify(buildPayload(), null, 2); try { await navigator.clipboard.writeText(txt); toast('Configuração copiada.', 'ok'); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Configuração copiada.', 'ok'); } catch { toast('Não foi possível copiar automaticamente.', 'err'); } ta.remove(); } },
 };
 export function buildPayload() {
-  return { schema: 'madu-set-config/1', base: { modules: state.base },
+  return { schema: 'madu-set-config/1', base: { initialModules: state.initialBase, modules: state.base, expanded: state.base !== state.initialBase },
     modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si] }).filter(Boolean) })),
     engraving: state.engraving || null, engravingPositionConfirmed: !ENGRAVING.provisional };
 }
@@ -87,6 +110,7 @@ function render() {
   next.disabled = !canGo(state.step + 1); next.textContent = state.step === 4 ? 'Ver resumo' : 'Continuar';
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   $('#app').classList.toggle('has-base', !!state.base);
+  if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   const inp = $('#eng'); if (inp) inp.oninput = () => { state.engraving = inp.value; $('#engc').textContent = `${inp.value.length}/${ENGRAVING.maxChars}`; viewer.setEngraving(state.engraving); };
 }

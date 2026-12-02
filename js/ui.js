@@ -1,5 +1,6 @@
-import { MODULE, COLORS, BASES, AVAILABLE_BASES, BASE_DIMS, ENGRAVING, MISSING_FRACTIONS } from './config.js';
-import { canPlace, fmt, slotCount } from './compat.js';
+import { MODULE, COLORS, BASES, BASE_DIMS, ENGRAVING, FRACTIONS, PROVISIONAL_BASES } from './config.js';
+import { canPlace, fmt } from './compat.js';
+import { findTarget, nextBase } from './expand.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const colorOf = (id) => COLORS.find((c) => c.id === id) || COLORS[0];
@@ -20,11 +21,11 @@ function baseGrid(n) {
   return `<svg class="mini" viewBox="0 0 ${cols * (w + 1.5)} ${rows * (h + 1.5)}" aria-hidden="true">${r}</svg>`;
 }
 export function stepBase(s, a) {
-  return `<h2>Escolha o tamanho da base</h2><p class="lead">Cada módulo mede 72,4 × 192,9 mm. As divisórias entre módulos fazem parte da estrutura e são fixas.</p>
-  <div class="grid bases">${[1, ...BASES].map((n) => {
-    const ok = AVAILABLE_BASES.includes(n), on = s.base === n, d = BASE_DIMS[n];
-    return `<button class="card base ${on ? 'on' : ''}" data-act="base" data-n="${n}" ${ok ? '' : 'disabled'} aria-pressed="${on}">
-      ${baseGrid(n)}<b>${n} ${n === 1 ? 'módulo' : 'módulos'}</b><span>${d.catalog}</span>${ok ? '' : `<em>${ico.lock} modelo 3D pendente</em>`}</button>`; }).join('')}</div>`;
+  return `<h2>Escolha a base inicial</h2><p class="lead">Cada módulo mede 72,4 × 192,9 mm. As divisórias entre módulos são fixas. Se faltar espaço para as suas peças, a base cresce sozinha para o próximo tamanho existente (${BASES.join(', ')} módulos).</p>
+  <div class="grid bases">${BASES.map((n) => {
+    const on = s.initialBase === n, d = BASE_DIMS[n];
+    return `<button class="card base ${on ? 'on' : ''}" data-act="base" data-n="${n}" aria-pressed="${on}">
+      ${baseGrid(n)}<b>${n} módulos</b><span>${d.catalog}</span>${PROVISIONAL_BASES.includes(n) ? `<em>${ico.lock} montagem provisória</em>` : ''}</button>`; }).join('')}</div>`;
 }
 
 /* ---------------- 2. Open Sets ---------------- */
@@ -43,22 +44,23 @@ export function stepOpen(s, a, cat) {
   const mi = s.selection?.mod ?? 0, m = s.modules[mi], n = s.modules.length;
   const repl = s.selection?.slot ?? null;
   const chips = s.modules.map((mm, i) => `<button class="chip ${i === mi ? 'on' : ''}" data-act="selmod" data-i="${i}">${moduleLabel(i, n)}<small>${mm.slots.filter(Boolean).length ? mm.frac + ' · ' + mm.slots.filter(Boolean).length : 'vazio'}</small></button>`).join('');
-  const groups = ['1/3', '1/5'].map((f) => {
-    const items = Object.values(cat).filter((p) => p.frac === f);
-    return `<h3>${f} do módulo <small>${fmt(items[0].d)} × ${fmt(items[0].w)} mm · ${f === '1/3' ? 3 : 5} por módulo</small></h3><div class="grid pieces">${items.map((p) => {
+  const groups = Object.keys(FRACTIONS).map((f) => {
+    const items = Object.values(cat).filter((p) => p.frac === f); if (!items.length) return '';
+    return `<h3>${f} do módulo <small>${fmt(items[0].d)} × ${fmt(items[0].w)} mm · ${FRACTIONS[f].slots} por módulo</small></h3><div class="grid pieces">${items.map((p) => {
       const r = canPlace(m, p, cat, repl);
-      const full = !r.ok && r.detail?.axis === 'd';
-      return `<article class="card piece ${r.ok ? '' : 'no'}">${pieceSvg(p)}
+      const tgt = findTarget(s.modules, p, cat, mi), nb = nextBase(n);
+      const canAdd = repl !== null ? r.ok : (tgt >= 0 || nb !== null);
+      const hint = repl !== null ? '' : r.ok ? '' : tgt >= 0 ? `Não cabe aqui; vai para o ${moduleLabel(tgt, n).toLowerCase()}` : nb ? `Sem espaço: amplia a base para ${nb} módulos` : 'Capacidade máxima da base atingida';
+      return `<article class="card piece ${canAdd ? '' : 'no'}">${pieceSvg(p)}
         <b>${esc(p.model)}</b><span>${esc(p.desc)}</span><small>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)} mm</small>
-        ${r.ok ? `<div class="acts"><button data-act="add" data-id="${p.id}" class="pri">${ico.plus}${repl !== null ? 'Trocar peça' : 'Adicionar'}</button>
-          <button data-act="fill" data-id="${p.id}">Preencher módulo</button><button data-act="all" data-id="${p.id}">Todos os módulos</button></div>`
-        : `<p class="why">${ico.lock}<span>${esc(r.detail?.short || r.reason)}</span></p>
-          ${full ? '' : `<div class="acts"><button data-act="all" data-id="${p.id}">Aplicar nos módulos compatíveis</button></div>`}`}
+        ${canAdd ? `${hint ? `<p class="hint2">${ico.plus}<span>${esc(hint)}</span></p>` : ''}<div class="acts"><button data-act="add" data-id="${p.id}" class="pri">${ico.plus}${repl !== null ? 'Trocar peça' : 'Adicionar'}</button>
+          ${r.ok ? `<button data-act="fill" data-id="${p.id}">Preencher módulo</button>` : ''}<button data-act="all" data-id="${p.id}">Todos os módulos</button></div>`
+        : `<p class="why">${ico.lock}<span>${esc(hint || r.detail?.short || r.reason)}</span></p>`}
       </article>`; }).join('')}</div>`; }).join('');
   const why = new Map(); Object.values(cat).forEach((p) => { const r = canPlace(m, p, cat, repl); if (!r.ok && !why.has(r.detail?.axis)) why.set(r.detail?.axis, r.reason); });
-  const whyBox = why.size ? `<div class="note why-box">${ico.lock}<span><b>Por que algumas peças estão bloqueadas</b><br>${[...why.values()].map(esc).join('<br>')}</span></div>` : '';
-  const missing = MISSING_FRACTIONS.map((x) => `<div class="note">${ico.lock}<span><b>${x.label}</b> — ${esc(x.why)}</span></div>`).join('');
-  return `<h2>Escolha os Open Sets</h2><p class="lead">Selecione um módulo (aqui ou no 3D) e adicione as peças. O sistema calcula o encaixe com as medidas reais antes de liberar cada opção.</p>
+  const whyBox = why.size ? `<div class="note why-box">${ico.lock}<span><b>Por que algumas peças não cabem neste módulo</b><br>${[...why.values()].map(esc).join('<br>')}<br><i>Ao adicionar, o sistema usa outro módulo com espaço ou amplia a base.</i></span></div>` : '';
+  const missing = '';
+  return `<h2>Escolha os Open Sets</h2><p class="lead">Adicione as peças. O sistema calcula o encaixe com as medidas reais e, se não houver espaço, amplia a base sozinho para o próximo tamanho.</p>
   <div class="chips" role="tablist">${chips}</div>${depthBar(m, cat)}${whyBox}
   ${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots[repl]].model)} ${cat[m.slots[repl]].frac}</b></span><button data-act="remove">Remover</button></div>` : ''}
   <div class="rowbtns"><button data-act="clearmod" ${m.slots.some(Boolean) ? '' : 'disabled'}>Esvaziar módulo</button></div>${groups}${missing}`;
@@ -96,7 +98,7 @@ export function stepSummary(s, a, cat, img) {
   const bs = BASE_DIMS[s.base];
   return `<h2>Resumo da configuração</h2>
   ${img ? `<img class="snap" src="${img}" alt="Visualização final do seu MAD.U SET">` : ''}
-  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravação</dt><dd>${s.engraving ? esc(s.engraving.toUpperCase()) : '—'}</dd></div></dl>
+  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravação</dt><dd>${s.engraving ? esc(s.engraving.toUpperCase()) : '—'}</dd></div></dl>
   ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
   <div class="rowbtns stack"><button class="pri big" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
 }

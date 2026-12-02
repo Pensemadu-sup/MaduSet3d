@@ -1,5 +1,5 @@
 // Validação geométrica de encaixe. Pura (sem DOM/Three) para ser testável em Node.
-import { MODULE, TOL, ALLOW_MIXED_FRACTIONS } from './config.js';
+import { MODULE, TOL, ALLOW_MIXED_FRACTIONS, FRACTIONS } from './config.js';
 
 export const fmt = (n, d = 2) => n.toFixed(d).replace('.', ',');
 
@@ -46,9 +46,10 @@ const no = (reason, detail) => ({ ok: false, reason, detail });
 
 /** Centros Z (relativos ao centro do módulo) dos slots de uma fração, medidos nos GLBs. */
 export function slotOffsets(frac) {
-  return frac === '1/3' ? [-62.6, 0, 62.6] : [-75, -37.5, 0, 37.5, 75];
+  const { slots, pitch } = FRACTIONS[frac];
+  return Array.from({ length: slots }, (_, i) => (i - (slots - 1) / 2) * pitch);
 }
-export const slotCount = (frac) => (frac === '1/3' ? 3 : 5);
+export const slotCount = (frac) => FRACTIONS[frac].slots;
 
 /** Primeiro slot livre do módulo para a peça (ou -1). */
 export function nextFreeSlot(mod, frac) {
