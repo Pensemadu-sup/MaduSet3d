@@ -1,6 +1,6 @@
 # MAD.U SET 3D — alterações (formato Ctrl+F / DE / PARA)
 
-Os arquivos já alterados estão nas mesmas pastas desta entrega (`js/`, `css/`, `index.html`). Se preferir editar à mão, siga abaixo. `expand.js` foi reescrito: substitua o arquivo inteiro. `data.js` não muda.
+Estas alterações são sobre a versão anterior que enviei (a das 3 mudanças de encaixe/excluir). Os arquivos já alterados estão nas pastas desta entrega. Se preferir editar à mão: **arquivos novos, copie inteiros:** `js/engrave.js`, `js/planner.js`, `js/form.js`. **Substitua inteiros:** `js/expand.js`, `js/compat.js`. `js/data.js` não muda. Os demais, siga abaixo.
 
 
 ---
@@ -8,121 +8,19 @@ Os arquivos já alterados estão nas mesmas pastas desta entrega (`js/`, `css/`,
 
 ### js/config.js · alteração 1
 
-**Ctrl+F: procure** `// Combinar frações diferentes no MESMO módulo? Nos GLBs originais isso nunca ac`
+**Ctrl+F: procure** `export const ENGRAVING = { maxChars: 24, provisional: true };`
 
 **DE:**
 ```js
-// Combinar frações diferentes no MESMO módulo? Nos GLBs originais isso nunca acontece
-// e o catálogo prevê uma peça "Divisória" que não foi enviada. Mantido desligado até confirmação.
-export const ALLOW_MIXED_FRACTIONS = false;
+export const ENGRAVING = { maxChars: 24, provisional: true };
 ```
 **PARA:**
 ```js
-// Combinar frações diferentes no MESMO módulo: vale a SOMA das profundidades (ex.: 2 × 1/6 no lugar de 1 × 1/3;
-// 1/3 + 1/2 juntos). O catálogo prevê uma peça "Divisória" que não foi enviada: o espaço que sobra fica vazio.
-// Para voltar à regra antiga (uma fração por módulo), troque para false.
-export const ALLOW_MIXED_FRACTIONS = true;
-```
-
-
----
-## js/compat.js
-
-### js/compat.js · alteração 1
-
-**Ctrl+F: procure** `import { MODULE, TOL, ALLOW_MIXED_FRACTIONS, FRACTIONS } from './config.js';`
-
-**DE:**
-```js
-import { MODULE, TOL, ALLOW_MIXED_FRACTIONS, FRACTIONS } from './config.js';
-```
-**PARA:**
-```js
-import { MODULE, TOL, ALLOW_MIXED_FRACTIONS, FRACTIONS, MAX_SLOTS } from './config.js';
-```
-
-### js/compat.js · alteração 2
-
-**Ctrl+F: procure** `const cap = capacityFor(piece);`
-
-**DE:**
-```js
-    const cap = capacityFor(piece);
-    return no(
-      `Módulo cheio: ${cap} × ${fmt(piece.d)} mm = ${fmt(cap * piece.d, 1)} mm de ${fmt(MODULE.innerD, 1)} mm úteis. ` +
-      `Faltam apenas ${fmt(Math.max(0, MODULE.innerD - used), 1)} mm e a peça precisa de ${fmt(piece.d)} mm.`, { axis: 'd', used, short: `Módulo cheio (${cap} × ${fmt(piece.d)} mm)` });
-```
-**PARA:**
-```js
-    const free = Math.max(0, MODULE.innerD - used);
-    return no(
-      `Sem espaço: restam ${fmt(free, 1)} mm de ${fmt(MODULE.innerD, 1)} mm úteis e a peça precisa de ${fmt(piece.d)} mm.`,
-      { axis: 'd', used, free, short: `Precisa de ${fmt(piece.d)} mm; restam ${fmt(free, 1)} mm` });
-```
-
-### js/compat.js · alteração 3
-
-**Ctrl+F: procure** `/** Primeiro slot livre do módulo para a peça (ou -1). */`
-
-**DE:**
-```js
-/** Primeiro slot livre do módulo para a peça (ou -1). */
-export function nextFreeSlot(mod, frac) {
-  const n = slotCount(frac);
-  for (let i = 0; i < n; i++) if (!mod.slots[i]) return i;
-```
-**PARA:**
-```js
-/** Profundidade livre do módulo (mm). */
-export const freeDepth = (mod, catalog) => MODULE.innerD - usedDepth(mod, catalog);
-
-/** Primeiro índice livre do módulo (ou -1). A posição física NÃO depende do índice: ver layoutModule. */
-export function nextFreeSlot(mod) {
-  for (let i = 0; i < MAX_SLOTS; i++) if (!mod.slots[i]) return i;
-```
-
-### js/compat.js · alteração 4
-
-**Ctrl+F: procure** ``
-
-**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
-
-**PARA:** cole depois da linha encontrada:
-```js
-/**
- * Posição das peças dentro do módulo: empilhadas em sequência ao longo de Z, na ordem dos índices,
- * sempre pelo passo medido nos GLBs de cada fração. Peça 1 começa onde começa no GLB original
- * (módulo cheio daquela fração), então módulos de uma fração só ficam idênticos ao original.
- * Retorna: offs[i] = centro Z da peça no índice i (null se vazio), from/to = trecho livre (Z), free = mm livres.
- */
-export function layoutModule(mod, catalog) {
-  const items = [];
-  mod.slots.forEach((id, i) => { if (id) items.push({ id, i }); });
-  const offs = Array(mod.slots.length).fill(null);
-  if (!items.length) return { offs, from: -MODULE.innerD / 2, to: MODULE.innerD / 2, free: MODULE.innerD };
-  const F = FRACTIONS[catalog[items[0].id].frac];
-  let z = -(F.slots * F.pitch) / 2, used = 0;
-  for (const { id, i } of items) {
-    const p = catalog[id], pitch = FRACTIONS[p.frac].pitch;
-    offs[i] = z + pitch / 2; z += pitch; used += p.d;
-  }
-  return { offs, from: z, to: MODULE.innerD / 2, free: MODULE.innerD - used };
-}
-
-/** O que ainda cabe no espaço livre: [{frac, n, depth}] com n = quantas peças dessa fração (isoladamente). */
-export function fitsInFree(mod, catalog) {
-  const free = freeDepth(mod, catalog), room = MAX_SLOTS - mod.slots.filter(Boolean).length;
-  return Object.entries(FRACTIONS)
-    .map(([frac, f]) => ({ frac, depth: f.depth, n: Math.min(Math.floor((free + TOL) / f.depth), room) }))
-    .filter((x) => x.n > 0);
-}
-
-/** Texto curto do conteúdo do módulo: "1 × 1/3 + 1 × 1/2". */
-export function fracSummary(mod, catalog) {
-  const c = {}; mod.slots.forEach((id) => { if (id) { const f = catalog[id].frac; c[f] = (c[f] || 0) + 1; } });
-  return Object.entries(c).map(([f, n]) => `${n} × ${f}`).join(' + ');
-}
-
+// Gravação do nome na faixa superior de cada Open Set (vista de cima). TUDO provisório (a MAD.U ainda não confirmou):
+// não há limite de caracteres; o texto diminui para caber (até 2 linhas) e o sistema só avisa se a fonte ficar pequena.
+export const ENGRAVING = { provisional: true, margin: 1.2, maxFontMm: 5, minFontMm: 2.2, maxLines: 2, lineGap: 1.12, sampleChars: 'Dipirona sódica 500 mg' };
+// Destino do pedido do assistente "Montar pela minha lista". Preencha quando houver: endpoint (POST JSON) e/ou WhatsApp (somente números, com DDI).
+export const ASSISTANT = { endpoint: '', whatsapp: '', email: '' };
 ```
 
 
@@ -131,98 +29,80 @@ export function fracSummary(mod, catalog) {
 
 ### js/ui.js · alteração 1
 
-**Ctrl+F: procure** `import { canPlace, fmt } from './compat.js';`
-
-**DE:**
-```js
-import { canPlace, fmt } from './compat.js';
-```
-**PARA:**
-```js
-import { canPlace, fmt, fitsInFree, fracSummary } from './compat.js';
-```
-
-### js/ui.js · alteração 2
-
-**Ctrl+F: procure** `const swatchStyle = (c) => c.stripe`
-
-**DE:**
-```js
-const swatchStyle = (c) => c.stripe
-```
-**PARA:**
-```js
-export const swatchStyle = (c) => c.stripe
-```
-
-### js/ui.js · alteração 3
-
-**Ctrl+F: procure** `return `<div class="depth" role="img" aria-label="Ocupação do módulo"><div class`
-
-**DE:**
-```js
-  return `<div class="depth" role="img" aria-label="Ocupação do módulo"><div class="bar">${segs}<i class="free" style="flex:${Math.max(0, total - used)}"></i></div>
-    <small>${fmt(used, 1)} de ${fmt(total, 1)} mm de profundidade útil · livre ${fmt(Math.max(0, total - used), 1)} mm</small></div>`;
-```
-**PARA:**
-```js
-  const fit = fitsInFree(m, cat), freeMm = Math.max(0, total - used);
-  const fitTxt = !used ? '' : fit.length ? `Ainda cabe no espaço livre: ${fit.map((x) => `até ${x.n} × ${x.frac}`).join(' · ')}` : freeMm > 0.05 ? `A sobra de ${fmt(freeMm, 1)} mm é pequena demais para qualquer Open Set.` : 'Módulo completo.';
-  return `<div class="depth" role="img" aria-label="Ocupação do módulo"><div class="bar">${segs}<i class="free" style="flex:${Math.max(0, total - used)}"></i></div>
-    <small>${fmt(used, 1)} de ${fmt(total, 1)} mm de profundidade útil · livre ${fmt(freeMm, 1)} mm</small>${fitTxt ? `<small class="fit">${fitTxt}</small>` : ''}</div>`;
-```
-
-### js/ui.js · alteração 4
-
-**Ctrl+F: procure** `const chips = s.modules.map((mm, i) => `<button class="chip ${i === mi ? 'on' : `
-
-**DE:**
-```js
-  const chips = s.modules.map((mm, i) => `<button class="chip ${i === mi ? 'on' : ''}" data-act="selmod" data-i="${i}">${moduleLabel(i, n)}<small>${mm.slots.filter(Boolean).length ? mm.frac + ' · ' + mm.slots.filter(Boolean).length : 'vazio'}</small></button>`).join('');
-```
-**PARA:**
-```js
-  const chips = s.modules.map((mm, i) => `<button class="chip ${i === mi ? 'on' : ''}" data-act="selmod" data-i="${i}">${moduleLabel(i, n)}<small>${fracSummary(mm, cat) || 'vazio'}</small></button>`).join('');
-```
-
-### js/ui.js · alteração 5
-
-**Ctrl+F: procure** `<b>${esc(p.model)}</b><span>${esc(p.desc)}</span><small>${fmt(p.w)} × ${fmt(p.d)`
+**Ctrl+F: procure** `import { findTarget, nextBase } from './expand.js';`
 
 **DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
 
 **PARA:** cole depois da linha encontrada:
 ```js
-        ${repl === null && r.ok && m.slots.some(Boolean) ? `<small class="left">Sobram ${fmt(r.detail.free, 1)} mm neste módulo</small>` : ''}
+import { engraveArea, layoutText, engraveCapacity } from './engrave.js';
 ```
 
-### js/ui.js · alteração 6
+### js/ui.js · alteração 2
 
-**Ctrl+F: procure** `const why = new Map(); Object.values(cat).forEach((p) => { const r = canPlace(m,`
+**Ctrl+F: procure** `export function stepEngrave(s) {`
 
 **DE:**
 ```js
-  const why = new Map(); Object.values(cat).forEach((p) => { const r = canPlace(m, p, cat, repl); if (!r.ok && !why.has(r.detail?.axis)) why.set(r.detail?.axis, r.reason); });
-  const whyBox = why.size ? `<div class="note why-box">${ico.lock}<span><b>Por que algumas peças não cabem neste módulo</b><br>${[...why.values()].map(esc).join('<br>')}<br><i>Ao adicionar, o sistema usa outro módulo com espaço ou amplia a base.</i></span></div>` : '';
+export function stepEngrave(s) {
+  return `<h2>Gravação personalizada</h2><p class="lead">Digite o texto que será gravado no seu MAD.U SET. Ele aparece na hora no modelo 3D.</p>
+  <label class="fld" for="eng"><span>Texto da gravação</span><input id="eng" type="text" maxlength="${ENGRAVING.maxChars}" value="${esc(s.engraving)}" placeholder="Ex.: LABORATÓRIO CENTRAL" autocomplete="off"><em id="engc">${s.engraving.length}/${ENGRAVING.maxChars}</em></label>
+  <div class="note warn">${ico.lock}<span><b>Posição provisória.</b> Os GLBs não trazem a área de gravação. O texto está na face frontal da base, em capitais. Preciso do local, da fonte e do limite de caracteres reais para fechar esta etapa.</span></div>`;
 ```
 **PARA:**
 ```js
-  const blocked = Object.values(cat).filter((p) => !canPlace(m, p, cat, repl).ok);
-  const freeNow = Math.max(0, MODULE.innerD - m.slots.reduce((t, id, i) => t + (id && i !== repl ? cat[id].d : 0), 0));
-  const whyBox = blocked.length ? `<div class="note why-box">${ico.lock}<span><b>Espaço livre neste módulo: ${fmt(freeNow, 1)} mm</b><br>${blocked.length} Open Set(s) precisam de mais profundidade e não cabem aqui.<br><i>Ao adicionar, o sistema procura outro módulo com espaço ou amplia a base.</i></span></div>` : '';
+export function engraveHint(p, text) {
+  const area = engraveArea(p);
+  if (!area) return 'Esta peça não tem faixa livre para gravação.';
+  const t = (text || '').trim();
+  if (!t) return `Faixa de ${fmt(area.w, 0)} × ${fmt(area.h, 1)} mm · cabem cerca de ${engraveCapacity(area)} caracteres legíveis (estimativa)`;
+  const L = layoutText(t, area);
+  return L.ok ? `${t.length} caracteres · fonte ≈ ${fmt(L.fs, 1)} mm${L.lines.length > 1 ? ' · 2 linhas' : ''}` : `<span class="warn">Texto longo: a fonte ficaria em ≈ ${fmt(L.fs, 1)} mm. Vai para o 3D, mas pode ficar pequena demais para ler.</span>`;
+}
+export function stepEngrave(s, a, cat) {
+  const placed = [];
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) placed.push({ mi, si, id }); }));
+  if (!placed.length) return `<h2>Gravação personalizada</h2><p class="lead">Adicione ao menos um Open Set na etapa anterior.</p><button class="pri" data-act="goto" data-step="2">Voltar aos Open Sets</button>`;
+  const sel = s.selection && s.selection.slot !== null ? s.selection : null;
+  const rows = placed.map((p) => { const pc = cat[p.id], m = s.modules[p.mi], t = m.texts?.[p.si] || '', on = sel && sel.mod === p.mi && sel.slot === p.si;
+    return `<div class="eg ${on ? 'on' : ''}"><button class="eg-h" type="button" data-act="selpiece" data-mi="${p.mi}" data-si="${p.si}"><i style="${swatchStyle(colorOf(m.colors[p.si]))}"></i><b>${esc(pc.model)} · ${pc.frac}</b><small>${moduleLabel(p.mi, s.modules.length)}</small></button>
+      <input type="text" id="eg-${p.mi}-${p.si}" data-eng="${p.mi}:${p.si}" value="${esc(t)}" placeholder="Ex.: FENTANILA 0,05 mg/ml" autocomplete="off" aria-label="Gravação de ${esc(pc.model)} ${pc.frac}">
+      <span class="egh">${engraveHint(pc, t)}</span></div>`; }).join('');
+  return `<h2>Gravação personalizada</h2><p class="lead">Escreva o nome de cada Open Set (por exemplo, o medicamento). O texto aparece na faixa superior da peça, vista de cima. Não há limite de caracteres: o texto diminui para caber.</p>
+  <div class="eglist">${rows}</div>
+  <div class="note warn">${ico.lock}<span><b>Medidas provisórias.</b> A faixa é a área livre acima dos furos de cada peça. A MAD.U ainda precisa confirmar a área real, a fonte e o limite de caracteres.</span></div>`;
 ```
 
-### js/ui.js · alteração 7
+### js/ui.js · alteração 3
 
-**Ctrl+F: procure** `${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots`
+**Ctrl+F: procure** `const n = s.modules.length; const rows = []; let total = 0;`
 
 **DE:**
 ```js
-  ${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots[repl]].model)} ${cat[m.slots[repl]].frac}</b></span><button data-act="remove">Remover</button></div>` : ''}
+  const n = s.modules.length; const rows = []; let total = 0;
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++;
+    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td></tr>`); }));
 ```
 **PARA:**
 ```js
-  ${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots[repl]].model)} ${cat[m.slots[repl]].frac}</b></span><button class="danger" data-act="remove">Excluir peça</button></div>` : ''}
+  const n = s.modules.length; const rows = []; let total = 0, engraved = 0;
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++; if ((m.texts?.[si] || '').trim()) engraved++;
+    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td><td>${esc(m.texts?.[si] || '—')}</td></tr>`); }));
+```
+
+### js/ui.js · alteração 4
+
+**Ctrl+F: procure** `<dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initia`
+
+**DE:**
+```js
+  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravação</dt><dd>${s.engraving ? esc(s.engraving.toUpperCase()) : '—'}</dd></div></dl>
+  ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
+```
+**PARA:**
+```js
+  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravações</dt><dd>${engraved} ${engraved === 1 ? 'peça' : 'peças'}</dd></div></dl>
+  ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th><th>Gravação</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
 ```
 
 
@@ -231,80 +111,117 @@ export const swatchStyle = (c) => c.stripe
 
 ### js/main.js · alteração 1
 
-**Ctrl+F: procure** `import { canPlace, nextFreeSlot, slotCount, fmt } from './compat.js';`
+**Ctrl+F: procure** `import * as UI from './ui.js';`
 
-**DE:**
+**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
+
+**PARA:** cole depois da linha encontrada:
 ```js
-import { canPlace, nextFreeSlot, slotCount, fmt } from './compat.js';
-```
-**PARA:**
-```js
-import { canPlace, nextFreeSlot, fmt } from './compat.js';
+import { initAssistant } from './form.js';
 ```
 
 ### js/main.js · alteração 2
 
-**Ctrl+F: procure** `let tt; function toast(msg, kind = '') { const t = $('#toast'); t.textContent = `
+**Ctrl+F: procure** `const state = { base: null, initialBase: null, modules: [], selection: null, act`
 
 **DE:**
 ```js
-let tt; function toast(msg, kind = '') { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(tt); tt = setTimeout(() => (t.className = ''), 3800); }
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, engraving: '', snapshot: null };
+let catalog, viewer;
+const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null) });
 ```
 **PARA:**
 ```js
-let tt; function toast(msg, kind = '', action = null) {
-  const t = $('#toast'); t.textContent = msg;
-  if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = action.label; b.onclick = () => { clearTimeout(tt); t.className = ''; action.fn(); }; t.append(' ', b); }
-  t.className = 'show ' + kind + (action ? ' act' : ''); clearTimeout(tt); tt = setTimeout(() => (t.className = ''), action ? 7000 : 3800);
-}
-const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors] })) });
-async function restore(b) { state.modules = b.modules; await applyBase(b.base); state.selection = b.selection; commit(); toast('Exclusão desfeita.', 'ok'); }
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null };
+let catalog, viewer;
+const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 ```
 
 ### js/main.js · alteração 3
 
-**Ctrl+F: procure** `const others = m.slots.filter((x, i) => x && i !== slot).length;`
+**Ctrl+F: procure** `const snap = () => ({ base: state.base, selection: state.selection && { ...state`
 
 **DE:**
 ```js
-  const others = m.slots.filter((x, i) => x && i !== slot).length;
-  let si = slot ?? null;
-  if (!m.frac || others === 0) { // módulo vazio (ou só com a peça trocada): a fração passa a ser a da nova peça
-    if (m.frac && m.frac !== p.frac) { m.slots.fill(null); m.colors.fill(null); si = null; }
-    m.frac = p.frac;
-  }
-  if (si === null) si = nextFreeSlot(m, p.frac);
-  if (si < 0 || si >= slotCount(p.frac)) { if (!silent) toast('Módulo cheio.', 'err'); return false; }
+const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors] })) });
 ```
 **PARA:**
 ```js
-  const si = slot ?? nextFreeSlot(m);
-  if (si < 0) { if (!silent) toast('Este módulo já tem o máximo de peças.', 'err'); return false; }
+const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] })) });
 ```
 
 ### js/main.js · alteração 4
 
-**Ctrl+F: procure** `toast(`${c} peça(s) em ${ok} módulo(s)` + (skip ? `; ${skip} ignorado(s) por inc`
+**Ctrl+F: procure** `commit();`
 
-**DE:**
+**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
+
+**PARA:** cole depois da linha encontrada:
 ```js
-    toast(`${c} peça(s) em ${ok} módulo(s)` + (skip ? `; ${skip} ignorado(s) por incompatibilidade de fração ou espaço.` : '.'), skip ? '' : 'ok'); commit(); },
-  remove: async () => { const s = state.selection; if (!s || s.slot === null) return; const m = state.modules[s.mod]; m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null; state.selection = { mod: s.mod, slot: null }; commit(); await shrink(); },
-```
-**PARA:**
-```js
-    toast(`${c} peça(s) em ${ok} módulo(s)` + (skip ? `; ${skip} ignorado(s) por falta de espaço.` : '.'), skip ? '' : 'ok'); commit(); },
-  remove: async () => {
-    const s = state.selection; if (!s || s.slot === null || !state.modules[s.mod].slots[s.slot]) return;
-    const before = snap(), m = state.modules[s.mod], p = catalog[m.slots[s.slot]], from = state.base;
-    m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null;
-    state.selection = { mod: s.mod, slot: null }; commit(); await shrink();
-    toast(`${p.model} ${p.frac} excluída` + (state.base !== from ? ` · base reduzida para ${state.base} módulos.` : '.'), '', { label: 'Desfazer', fn: () => restore(before) });
-  },
-  deselect: () => { const s = state.selection; if (s) { state.selection = { mod: s.mod, slot: null }; commit(); } },
+}
+/** Carrega no configurador um set calculado pelo assistente ({base, modules}). */
+async function loadPlan(set) {
+  state.initialBase = set.base;
+  state.modules = set.modules.map((m) => ({ frac: null, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] }));
+  state.selection = { mod: 0, slot: null };
+  await applyBase(set.base); go(2, true);
 ```
 
 ### js/main.js · alteração 5
+
+**Ctrl+F: procure** `m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.f`
+
+**DE:**
+```js
+    m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null;
+```
+**PARA:**
+```js
+    m.slots[s.slot] = null; m.colors[s.slot] = null; m.texts[s.slot] = ''; if (!m.slots.some(Boolean)) m.frac = null;
+```
+
+### js/main.js · alteração 6
+
+**Ctrl+F: procure** `state.modules = state.modules.map(newModule); await applyBase(state.initialBase)`
+
+**DE:**
+```js
+    state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.engraving = ''; state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
+```
+**PARA:**
+```js
+    state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
+```
+
+### js/main.js · alteração 7
+
+**Ctrl+F: procure** `modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m`
+
+**DE:**
+```js
+    modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si] }).filter(Boolean) })),
+    engraving: state.engraving || null, engravingPositionConfirmed: !ENGRAVING.provisional };
+```
+**PARA:**
+```js
+    modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si], engraving: m.texts?.[si] || null }).filter(Boolean) })),
+    engravingAreaConfirmed: !ENGRAVING.provisional };
+```
+
+### js/main.js · alteração 8
+
+**Ctrl+F: procure** `if (step === 4) viewer.setView('front'); else if (step === 5) { viewer.setView('`
+
+**DE:**
+```js
+  if (step === 4) viewer.setView('front'); else if (step === 5) { viewer.setView('persp'); }
+```
+**PARA:**
+```js
+  if (step === 4) viewer.setView('top'); else if (step === 5) { viewer.setView('persp'); }
+```
+
+### js/main.js · alteração 9
 
 **Ctrl+F: procure** `const inp = $('#eng'); if (inp) inp.oninput = () => { state.engraving = inp.valu`
 
@@ -314,32 +231,55 @@ async function restore(b) { state.modules = b.modules; await applyBase(b.base); 
 ```
 **PARA:**
 ```js
-  renderSelbar();
-  const inp = $('#eng'); if (inp) inp.oninput = () => { state.engraving = inp.value; $('#engc').textContent = `${inp.value.length}/${ENGRAVING.maxChars}`; viewer.setEngraving(state.engraving); };
-}
-const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-/** Barra de ação sobre o 3D: aparece ao selecionar uma peça (etapas 2 a 4), com o botão Excluir bem visível. */
-function renderSelbar() {
-  const bar = $('#selbar'); const s = state.selection; const id = state.base && s && s.slot !== null ? state.modules[s.mod]?.slots[s.slot] : null;
-  if (!id || state.step < 2 || state.step > 4) { bar.hidden = true; return; }
-  const p = catalog[id], c = UI.colorOf(state.modules[s.mod].colors[s.slot]);
-  bar.hidden = false;
-  bar.innerHTML = `<span class="sb-dot" style="${UI.swatchStyle(c)}"></span><span class="sb-t"><b>${p.model} · ${p.frac}</b><small>${UI.moduleLabel(s.mod, state.modules.length)} · ${fmt(p.d)} mm</small></span>`
-    + `<button class="sb-del" type="button" data-act="remove" aria-label="Excluir esta peça">${TRASH}Excluir</button><button class="sb-x" type="button" data-act="deselect" aria-label="Fechar seleção">✕</button>`;
+  const onRow = body.querySelector('.eg.on'); if (onRow && state.step === 4) onRow.scrollIntoView({ block: 'nearest' });
 ```
 
-### js/main.js · alteração 6
+### js/main.js · alteração 10
 
-**Ctrl+F: procure** `document.addEventListener('click', (e) => { const el = e.target.closest('[data-a`
+**Ctrl+F: procure** `function commit() { render(); viewer.sync(state); viewer.setEngraving(state.engr`
+
+**DE:**
+```js
+function commit() { render(); viewer.sync(state); viewer.setEngraving(state.engraving, !!state.base); }
+```
+**PARA:**
+```js
+function commit() { render(); viewer.sync(state); }
+```
+
+### js/main.js · alteração 11
+
+**Ctrl+F: procure** `document.fonts?.ready?.then(() => viewer.setEngraving(state.engraving));`
+
+**DE:**
+```js
+    document.fonts?.ready?.then(() => viewer.setEngraving(state.engraving));
+```
+**PARA:**
+```js
+    document.fonts?.ready?.then(() => viewer.invalidateText(state));
+    initAssistant({ catalog, loadPlan, button: $('#openAssist') });
+```
+
+### js/main.js · alteração 12
+
+**Ctrl+F: procure** `if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); A.remove(`
 
 **DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
 
 **PARA:** cole depois da linha encontrada:
 ```js
-  document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input,textarea') || state.step > 4 || state.selection?.slot == null) return;
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); A.remove(); } else if (e.key === 'Escape') A.deselect();
   });
+  const body = $('#panelBody');   // gravação: digitar não re-renderiza o painel (mantém o foco)
+  body.addEventListener('input', (e) => {
+    const k = e.target.dataset?.eng; if (!k) return; const [mi, si] = k.split(':').map(Number), m = state.modules[mi];
+    m.texts[si] = e.target.value; viewer.sync(state); e.target.parentElement.querySelector('.egh').innerHTML = UI.engraveHint(catalog[m.slots[si]], e.target.value);
+  });
+  body.addEventListener('focusin', (e) => {
+    const k = e.target.dataset?.eng; if (!k) return; const [mi, si] = k.split(':').map(Number);
+    if (state.selection?.mod === mi && state.selection?.slot === si) return;
+    state.selection = { mod: mi, slot: si }; viewer.sync(state); renderSelbar();
+    body.querySelectorAll('.eg').forEach((r) => r.classList.toggle('on', r.contains(e.target)));
 ```
 
 
@@ -348,74 +288,84 @@ function renderSelbar() {
 
 ### js/viewer.js · alteração 1
 
-**Ctrl+F: procure** `import { slotOffsets } from './compat.js';`
+**Ctrl+F: procure** `import { MODULE, COLORS, BASE_COLOR, FRACTIONS } from './config.js';`
 
 **DE:**
 ```js
-import { slotOffsets } from './compat.js';
+import { MODULE, COLORS, BASE_COLOR, FRACTIONS } from './config.js';
 ```
 **PARA:**
 ```js
-import { layoutModule } from './compat.js';
+import { MODULE, COLORS, BASE_COLOR, FRACTIONS, ENGRAVING } from './config.js';
+import { engraveArea, layoutText, measureMm, lumaOf } from './engrave.js';
 ```
 
 ### js/viewer.js · alteração 2
 
-**Ctrl+F: procure** `const [cx, cz] = this.layout[w.mi]; m.position.set(cx, 0, cz + slotOffsets(w.fra`
+**Ctrl+F: procure** `state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`
 
 **DE:**
 ```js
-          const [cx, cz] = this.layout[w.mi]; m.position.set(cx, 0, cz + slotOffsets(w.frac)[w.si]);
+    state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`${mi}:${si}`, { id, color: m.colors[si], mi, si, frac: m.frac }); }));
 ```
 **PARA:**
 ```js
-          const [cx, cz] = this.layout[w.mi]; const off = layoutModule(state.modules[w.mi], this.catalog).offs[w.si] ?? 0; m.position.set(cx, 0, cz + off);
+    state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`${mi}:${si}`, { id, color: m.colors[si], mi, si, frac: m.frac, text: m.texts?.[si] || '' }); }));
 ```
 
 ### js/viewer.js · alteração 3
 
-**Ctrl+F: procure** `for (const [k, m] of this.pieces) { // reposiciona (a base pode ter mudado de la`
+**Ctrl+F: procure** `mesh.material = this.colorMat(w.color, sel);`
 
-**DE:**
+**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
+
+**PARA:** cole depois da linha encontrada:
 ```js
-    for (const [k, m] of this.pieces) { // reposiciona (a base pode ter mudado de layout) e repinta
-      const w = want.get(k); if (!w) continue;
-      const [cx, cz] = this.layout[w.mi]; m.userData.tx = cx; m.userData.tz = cz + slotOffsets(w.frac)[w.si];
-```
-**PARA:**
-```js
-    const lays = state.modules.map((mm) => layoutModule(mm, this.catalog));
-    for (const [k, m] of this.pieces) { // reposiciona (a base pode ter mudado de layout) e repinta
-      const w = want.get(k); if (!w) continue;
-      const [cx, cz] = this.layout[w.mi]; m.userData.tx = cx; m.userData.tz = cz + (lays[w.mi].offs[w.si] ?? 0);
+    this.applyText(mesh, w);
 ```
 
 ### js/viewer.js · alteração 4
 
-**Ctrl+F: procure** `const m = state.modules[s.mod];`
+**Ctrl+F: procure** `/* ---------- gravação ---------- */`
 
 **DE:**
 ```js
-    const m = state.modules[s.mod];
-    if (m.frac) {   // guias dos slots livres
-      const d = FRACTIONS[m.frac].depth;
-      slotOffsets(m.frac).forEach((off, i) => {
-        if (m.slots[i]) return;
-        const hw = 69.41 / 2 - 0.6, hd = d / 2 - 0.6;
-        const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: SEL, dashSize: 3, gapSize: 2.2 }));
-        l.computeLineDistances(); l.position.set(cx, TOP_Y - 3, cz + off); this.ghosts.add(l);
-      });
+  /* ---------- gravação ---------- */
+  setEngraving(text, enabled = true) {
+    if (this.engrave) { this.root.remove(this.engrave); this.engrave.geometry.dispose(); this.engrave.material.map?.dispose(); this.engrave.material.dispose(); this.engrave = null; }
+    const t = (text || '').trim(); if (!t || !enabled || !this.baseN) return;
+    const maxW = Math.min(this.bounds.w - 14, 170), H = 9;
+    const cv = document.createElement('canvas'); cv.width = 1536; cv.height = Math.round(1536 * H / maxW);
+    const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
+    let fs = cv.height * 0.72; g.font = `700 ${fs}px Poppins, system-ui, sans-serif`;
+    const tw = g.measureText(t.toUpperCase()).width; if (tw > cv.width * 0.96) fs *= (cv.width * 0.96) / tw;
+    g.font = `700 ${fs}px Poppins, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = 'rgba(40,36,42,0.78)'; g.fillText(t.toUpperCase(), cv.width / 2, cv.height / 2 + fs * 0.04);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const wCm = Math.min(maxW, (g.measureText(t.toUpperCase()).width / cv.width) * maxW + 4);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(maxW, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    const zFront = this.bounds.cz + this.bounds.d / 2 + 0.08;
+    mesh.position.set(this.bounds.cx, MOD_Y, zFront); this.root.add(mesh); this.engrave = mesh;
 ```
 **PARA:**
 ```js
-    const lay = layoutModule(state.modules[s.mod], this.catalog);
-    const minD = Math.min(...Object.values(FRACTIONS).map((f) => f.depth));
-    if (lay.to - lay.from >= minD - 0.1) {   // guia pontilhada do espaço livre do módulo
-      const hw = 69.41 / 2 - 0.6, hd = (lay.to - lay.from) / 2 - 0.6;
-      const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: SEL, dashSize: 3, gapSize: 2.2 }));
-      l.computeLineDistances(); l.position.set(cx, TOP_Y - 3, cz + (lay.from + lay.to) / 2); this.ghosts.add(l);
+  /* ---------- gravação (texto na faixa superior de cada peça, vista de cima) ---------- */
+  invalidateText(state) { this.fontRev = (this.fontRev || 0) + 1; return this.sync(state); }
+  applyText(mesh, w) {
+    const key = `${(w.text || '').trim()}|${w.color}|${this.fontRev || 0}`;
+    if (mesh.userData.txtKey === key) return; mesh.userData.txtKey = key;
+    if (mesh.userData.txt) { const o = mesh.userData.txt; mesh.remove(o); o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); mesh.userData.txt = null; }
+    const p = this.catalog[w.id], area = engraveArea(p), L = area && layoutText(w.text, area, measureMm); if (!L) return;
+    const PX = 28, cw = Math.round(area.w * PX), ch = Math.round(area.h * PX), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const g = cv.getContext('2d'), c = COLORS.find((x) => x.id === w.color) || COLORS[0];
+    g.font = `700 ${L.fs * PX}px Poppins, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = lumaOf(c.hex) < 0.5 ? 'rgba(255,255,255,0.93)' : 'rgba(35,30,36,0.88)';
+    const lh = L.fs * ENGRAVING.lineGap * PX, y0 = ch / 2 - ((L.lines.length - 1) * lh) / 2;
+    L.lines.forEach((s, i) => g.fillText(s, cw / 2, y0 + i * lh + L.fs * PX * 0.04));
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(area.w, area.h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    plane.rotation.x = -Math.PI / 2; plane.position.set(0, mesh.geometry.boundingBox.max.y + 0.05, area.cz); plane.raycast = () => {};
+    mesh.add(plane); mesh.userData.txt = plane;
 ```
 
 
@@ -424,13 +374,24 @@ import { layoutModule } from './compat.js';
 
 ### index.html · alteração 1
 
-**Ctrl+F: procure** `<div id="modbadge" class="modbadge" aria-live="polite"></div>`
+**Ctrl+F: procure** `<span id="count" class="count"></span>`
 
 **DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
 
 **PARA:** cole depois da linha encontrada:
 ```html
-      <div id="selbar" class="selbar" role="toolbar" aria-label="Peça selecionada" hidden></div>
+    <button id="openAssist" class="pri sm" type="button">Montar pela minha lista</button>
+```
+
+### index.html · alteração 2
+
+**Ctrl+F: procure** `</main>`
+
+**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
+
+**PARA:** cole depois da linha encontrada:
+```html
+  <dialog id="assist" class="assist" aria-labelledby="as-title"></dialog>
 ```
 
 
@@ -445,18 +406,49 @@ import { layoutModule } from './compat.js';
 
 **PARA:** cole depois da linha encontrada:
 ```css
-/* peça selecionada: barra de ação sobre o 3D (excluir bem visível) */
-.selbar{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;border-radius:999px;background:rgba(255,255,255,.96);color:#1E1B1F;box-shadow:0 12px 32px rgba(30,20,10,.28);z-index:4;animation:sbin .22s ease-out}
-.selbar[hidden]{display:none}
-.sb-dot{width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 1.5px #d8cbc3;flex:none}
-.sb-t{display:flex;flex-direction:column;line-height:1.2;min-width:0} .sb-t b{font-size:13px;white-space:nowrap} .sb-t small{font-size:11px;color:#6c6269;white-space:nowrap}
-.sb-del{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 16px;border-radius:999px;background:var(--err);color:#fff;font-weight:600;font-size:13px;flex:none;transition:background .2s,transform .15s}
-.sb-del:hover{background:#8f1d17} .sb-del:active{transform:scale(.97)} .sb-del svg{width:16px;height:16px}
-.sb-x{width:44px;height:44px;border-radius:50%;font-size:16px;color:#6c6269;flex:none} .sb-x:hover{background:#efe5df}
-@keyframes sbin{from{opacity:0;transform:translate(-50%,10px)}}
-.sel button.danger{background:var(--err);border-color:var(--err);color:#fff} .sel button.danger:hover{background:#8f1d17;border-color:#8f1d17}
-#toast.act{pointer-events:auto} .tact{margin-left:10px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;min-height:36px;border:1.5px solid currentColor}
-.depth small{display:block} .depth small.fit{margin-top:2px;color:var(--lilac-d)} .card small.left{color:var(--ok);font-weight:500}
-@media (max-width:900px){.selbar{bottom:64px;left:8px;right:8px;transform:none;justify-content:space-between;border-radius:22px;padding-left:12px;animation:none}}
+/* gravação por peça */
+.eglist{display:grid;gap:10px;margin:8px 0 4px}
+.eg{background:var(--surface-2);border:2px solid transparent;border-radius:14px;padding:10px 12px;display:grid;gap:6px;transition:border-color .2s}
+.eg.on{border-color:var(--lilac);background:var(--surface)}
+.eg-h{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;text-align:left;font-size:13px;min-height:36px}
+.eg-h i{width:20px;height:20px;border-radius:50%;box-shadow:0 0 0 1.5px var(--line)} .eg-h small{color:var(--muted);font-size:11px}
+.eg input{width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:15px;font-weight:600;min-height:46px}
+.eg input:focus{outline:none;border-color:var(--lilac)} .egh{font-size:11.5px;color:var(--muted);line-height:1.4} .egh .warn{color:var(--err)}
+
+/* assistente: montar pela lista */
+.pri.sm{min-height:40px;padding:6px 16px;font-size:13px;background:var(--orange);color:#1E1B1F}
+.pri.sm:hover:not(:disabled){background:var(--lilac);color:#fff}
+.assist{border:0;padding:0;width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);border-radius:28px;background:var(--surface);color:var(--text);box-shadow:0 30px 80px rgba(20,10,0,.45);overflow:hidden}
+.assist::backdrop{background:rgba(30,20,40,.55);backdrop-filter:blur(3px)}
+.assist[open]{display:flex} .as{display:flex;flex-direction:column;width:100%;max-height:calc(100dvh - 24px)}
+.as-h{display:flex;justify-content:space-between;gap:16px;padding:22px 24px 12px} .as-h h2{margin:0 0 4px;font-size:24px;letter-spacing:-.03em} .as-h p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.x{width:40px;height:40px;border-radius:50%;color:var(--muted);flex:none} .x:hover{background:var(--surface-2);color:var(--text)} .x.big{width:44px;height:44px;font-size:18px}
+.as-scroll{flex:1;overflow:auto;padding:4px 24px 16px}
+.as-f{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:14px 24px calc(16px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.as-fr{display:flex;gap:8px;flex-wrap:wrap} .as-live{font-size:13px;color:var(--muted)} .as-live b{color:var(--text)} .as-live .err{color:var(--err)}
+.as-tools{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px} .filebtn{cursor:pointer;display:inline-flex;align-items:center}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.row{background:var(--surface-2);border-radius:20px;padding:16px;display:grid;gap:12px}
+.r-top{display:grid;grid-template-columns:30px 1.1fr 1fr 40px;gap:12px;align-items:end} .r-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--lilac);color:#fff;font-size:12px;font-weight:600;align-self:center;margin-top:20px}
+.r-mid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:start}
+.f{display:grid;gap:6px;min-width:0} .f>span{font-size:12.5px;font-weight:500}
+.f input,.step input{width:100%;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font-size:15px;min-height:48px}
+.f input:focus,.step input:focus{outline:none;border-color:var(--lilac)} .f input[aria-invalid="true"]{border-color:var(--err)}
+.seg{display:flex;flex-wrap:wrap;gap:6px} .sg,.ch{min-height:44px;padding:8px 14px;border-radius:999px;border:2px solid var(--line);background:var(--surface);font-size:13px;font-weight:500;transition:border-color .15s,background .15s}
+.sg:hover,.ch:hover{border-color:var(--text)} .sg.on,.ch.on{background:var(--lilac);border-color:var(--lilac);color:#fff}
+.chips2{display:flex;flex-wrap:wrap;gap:6px} .ch{min-width:48px;display:inline-flex;align-items:baseline;justify-content:center;gap:2px;padding:8px 10px} .ch small{font-size:10px;opacity:.8}
+.step{display:flex;gap:6px;align-items:center} .step button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);font-size:20px;flex:none} .step button:hover{border-color:var(--text)} .step input{text-align:center;font-weight:600}
+.help{margin:0;font-size:12px;color:var(--muted);line-height:1.4} .err{font-style:normal;font-size:12px;color:var(--err)} em.err,em.help{font-style:normal}
+.more summary{cursor:pointer;font-size:13px;color:var(--lilac-d);min-height:36px;display:flex;align-items:center} .r-more{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;padding-top:6px}
+.dotc{width:30px;height:30px;border-radius:50%;box-shadow:0 0 0 1.5px var(--line);border:3px solid var(--surface-2)} .dotc.on{box-shadow:0 0 0 3px var(--lilac)}
+.r-res{margin:0;font-size:12.5px;color:var(--ok);min-height:1em} .r-res:empty{display:none}
+.add{margin:14px 0 4px;width:100%;min-height:52px;border-radius:18px;border:2px dashed var(--lilac);color:var(--lilac-d);font-weight:600;font-size:14px} .add:hover{background:rgba(123,117,177,.12)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:6px 0 16px} .kpis div{background:var(--surface-2);border-radius:16px;padding:14px;text-align:center} .kpis b{display:block;font-size:30px;letter-spacing:-.04em;line-height:1} .kpis span{font-size:12px;color:var(--muted)}
+.kits{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:10px} .kit{background:var(--surface-2);border-radius:18px;padding:14px 16px;display:grid;gap:10px} .kit>div:first-child{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap} .kit span{color:var(--muted);font-size:13px}
+.sets{display:flex;flex-wrap:wrap;gap:8px} .setb{display:grid;gap:2px;text-align:left;padding:12px 16px;border-radius:16px;background:var(--surface);border:2px solid var(--line);min-height:64px} .setb:hover{border-color:var(--lilac)} .setb b{font-size:14px} .setb small{color:var(--muted);font-size:11.5px} .setb span{font-size:12px;color:var(--lilac-d);font-weight:600}
+.cust{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-bottom:10px} .cust .wide{grid-column:1/-1}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4;min-height:44px} .chk input{width:22px;height:22px;margin-top:0;flex:none;accent-color:var(--lilac)}
+.msg{min-height:1.4em;margin:8px 0 0;font-size:13px} .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
+@media (max-width:700px){.assist{width:100vw;max-height:100dvh;border-radius:0;height:100dvh} .as{max-height:100dvh} .r-top{grid-template-columns:30px 1fr 40px} .r-top .f-str{grid-column:2/3;grid-row:2} .kpis{grid-template-columns:repeat(2,1fr)} .as-f{flex-direction:column;align-items:stretch} .as-fr{justify-content:stretch} .as-fr>*{flex:1}}
 
 ```
