@@ -9,9 +9,10 @@ export const MODULE = {
 // Tolerância de medição (resolução da rasterização = 0,125 mm)
 export const TOL = 0.1;
 
-// Combinar frações diferentes no MESMO módulo? Nos GLBs originais isso nunca acontece
-// e o catálogo prevê uma peça "Divisória" que não foi enviada. Mantido desligado até confirmação.
-export const ALLOW_MIXED_FRACTIONS = false;
+// Combinar frações diferentes no MESMO módulo: vale a SOMA das profundidades (ex.: 2 × 1/6 no lugar de 1 × 1/3;
+// 1/3 + 1/2 juntos). O catálogo prevê uma peça "Divisória" que não foi enviada: o espaço que sobra fica vazio.
+// Para voltar à regra antiga (uma fração por módulo), troque para false.
+export const ALLOW_MIXED_FRACTIONS = true;
 
 // Cores do catálogo (amostradas do material de referência enviado pela MAD.U).
 export const COLORS = [

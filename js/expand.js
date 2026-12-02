@@ -1,6 +1,6 @@
 // Expansão/redução automática da estrutura. Lógica pura (testável em Node).
 import { BASES } from './config.js';
-import { canPlace, nextFreeSlot, slotCount } from './compat.js';
+import { canPlace, nextFreeSlot, freeDepth } from './compat.js';
 
 export const nextBase = (n) => BASES.find((b) => b > n) ?? null;
 
@@ -8,15 +8,21 @@ export const nextBase = (n) => BASES.find((b) => b > n) ?? null;
 export const baseFor = (count) => BASES.find((b) => b >= count) ?? null;
 
 /**
- * Escolhe o módulo onde a peça cabe. Ordem: o preferido, depois módulos que já usam a mesma
- * fração e têm vaga, depois módulos vazios. Retorna índice ou -1.
+ * Escolhe o módulo onde a peça cabe (regra: soma das profundidades, frações podem se misturar).
+ * Ordem: o módulo preferido (o selecionado); depois, entre os módulos que já têm peças, o de encaixe mais justo
+ * (menor sobra); por último, módulos vazios. Retorna índice ou -1.
  */
 export function findTarget(modules, piece, catalog, preferred = null) {
-  const ok = (i) => canPlace(modules[i], piece, catalog).ok && nextFreeSlot(modules[i], piece.frac) >= 0;
+  const ok = (i) => canPlace(modules[i], piece, catalog).ok && nextFreeSlot(modules[i]) >= 0;
   if (preferred !== null && modules[preferred] && ok(preferred)) return preferred;
-  for (let i = 0; i < modules.length; i++) if (modules[i].frac === piece.frac && ok(i)) return i;
-  for (let i = 0; i < modules.length; i++) if (!modules[i].frac && ok(i)) return i;
-  return -1;
+  let best = -1, bestLeft = Infinity;
+  for (let i = 0; i < modules.length; i++) {
+    if (!ok(i)) continue;
+    const empty = !modules[i].slots.some(Boolean);
+    const left = freeDepth(modules[i], catalog) - piece.d + (empty ? 1000 : 0);
+    if (left < bestLeft) { bestLeft = left; best = i; }
+  }
+  return best;
 }
 
 /** Quantidade mínima de módulos para manter as peças (índice do último módulo ocupado + 1). */
@@ -30,9 +36,8 @@ export const shrinkTarget = (modules, initialBase) => baseFor(Math.max(initialBa
 const clone = (m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors] });
 
 /**
- * Tenta esvaziar os últimos módulos realocando suas peças em módulos anteriores com espaço
- * (mesma fração ou vazios). Só devolve a nova distribuição se isso reduzir a base.
- * Não altera nenhuma peça: só muda em qual módulo/slot ela está.
+ * Tenta esvaziar os últimos módulos realocando suas peças em módulos anteriores com espaço.
+ * Só devolve a nova distribuição se isso reduzir a base. Não altera nenhuma peça: só muda em qual módulo ela está.
  */
 export function compact(modules, catalog, initialBase) {
   const m = modules.map(clone);
@@ -44,8 +49,7 @@ export function compact(modules, catalog, initialBase) {
     for (const it of items) {
       const p = catalog[it.id]; const t = findTarget(trial, p, catalog, null);
       if (t < 0) { ok = false; break; }
-      const mod = trial[t]; if (!mod.frac) mod.frac = p.frac;
-      const si = mod.slots.findIndex((x, i) => !x && i < (p.frac === mod.frac ? slotCountOf(mod.frac) : 0));
+      const mod = trial[t], si = nextFreeSlot(mod);
       if (si < 0) { ok = false; break; }
       mod.slots[si] = it.id; mod.colors[si] = it.color;
     }
@@ -56,4 +60,3 @@ export function compact(modules, catalog, initialBase) {
   const target = shrinkTarget(m, initialBase);
   return target !== null && target < modules.length ? { modules: m, target } : null;
 }
-import { slotCount as slotCountOf } from './compat.js';

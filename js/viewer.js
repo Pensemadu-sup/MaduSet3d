@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MODULE, COLORS, BASE_COLOR, FRACTIONS } from './config.js';
 import { loadModuleGeo, loadBase, loadPieceGeo } from './data.js';
-import { slotOffsets } from './compat.js';
+import { layoutModule } from './compat.js';
 
 const SEL = new THREE.Color('#7B75B1');
 const TOP_Y = 27.5;
@@ -137,16 +137,17 @@ export class Viewer {
           if (this.pieces.has(k)) return;
           const m = new THREE.Mesh(geo, this.colorMat(w.color, false));
           m.castShadow = m.receiveShadow = true; m.userData = { id: w.id, mod: w.mi, slot: w.si, born: performance.now() };
-          const [cx, cz] = this.layout[w.mi]; m.position.set(cx, 0, cz + slotOffsets(w.frac)[w.si]);
+          const [cx, cz] = this.layout[w.mi]; const off = layoutModule(state.modules[w.mi], this.catalog).offs[w.si] ?? 0; m.position.set(cx, 0, cz + off);
           m.userData.tx = m.position.x; m.userData.tz = m.position.z;
           this.root.add(m); this.pieces.set(k, m); this.paint(m, w, state);
         }));
       } else this.paint(mesh, w, state);
     }
     await Promise.all(jobs);
+    const lays = state.modules.map((mm) => layoutModule(mm, this.catalog));
     for (const [k, m] of this.pieces) { // reposiciona (a base pode ter mudado de layout) e repinta
       const w = want.get(k); if (!w) continue;
-      const [cx, cz] = this.layout[w.mi]; m.userData.tx = cx; m.userData.tz = cz + slotOffsets(w.frac)[w.si];
+      const [cx, cz] = this.layout[w.mi]; m.userData.tx = cx; m.userData.tz = cz + (lays[w.mi].offs[w.si] ?? 0);
       this.paint(m, w, state);
     }
     this.updateSelection(state);
@@ -166,16 +167,13 @@ export class Viewer {
     const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(MODULE.outerW + 0.8, MODULE.h + 0.8, MODULE.outerD + 0.8));
     this.outline = new THREE.LineSegments(eg, new THREE.LineBasicMaterial({ color: SEL, transparent: true, opacity: 0.95 }));
     this.outline.position.set(cx, MOD_Y, cz); this.root.add(this.outline);
-    const m = state.modules[s.mod];
-    if (m.frac) {   // guias dos slots livres
-      const d = FRACTIONS[m.frac].depth;
-      slotOffsets(m.frac).forEach((off, i) => {
-        if (m.slots[i]) return;
-        const hw = 69.41 / 2 - 0.6, hd = d / 2 - 0.6;
-        const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([x, z]) => new THREE.Vector3(x, 0, z));
-        const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: SEL, dashSize: 3, gapSize: 2.2 }));
-        l.computeLineDistances(); l.position.set(cx, TOP_Y - 3, cz + off); this.ghosts.add(l);
-      });
+    const lay = layoutModule(state.modules[s.mod], this.catalog);
+    const minD = Math.min(...Object.values(FRACTIONS).map((f) => f.depth));
+    if (lay.to - lay.from >= minD - 0.1) {   // guia pontilhada do espaço livre do módulo
+      const hw = 69.41 / 2 - 0.6, hd = (lay.to - lay.from) / 2 - 0.6;
+      const pts = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]].map(([x, z]) => new THREE.Vector3(x, 0, z));
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: SEL, dashSize: 3, gapSize: 2.2 }));
+      l.computeLineDistances(); l.position.set(cx, TOP_Y - 3, cz + (lay.from + lay.to) / 2); this.ghosts.add(l);
     }
   }
 
