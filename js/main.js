@@ -4,12 +4,13 @@ import { canPlace, nextFreeSlot, fmt } from './compat.js';
 import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
+import { initAssistant } from './form.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
-const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, engraving: '', snapshot: null };
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null };
 let catalog, viewer;
-const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null) });
+const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 
 /* ---------- toast ---------- */
 let tt; function toast(msg, kind = '', action = null) {
@@ -17,7 +18,7 @@ let tt; function toast(msg, kind = '', action = null) {
   if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = action.label; b.onclick = () => { clearTimeout(tt); t.className = ''; action.fn(); }; t.append(' ', b); }
   t.className = 'show ' + kind + (action ? ' act' : ''); clearTimeout(tt); tt = setTimeout(() => (t.className = ''), action ? 7000 : 3800);
 }
-const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors] })) });
+const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] })) });
 async function restore(b) { state.modules = b.modules; await applyBase(b.base); state.selection = b.selection; commit(); toast('Exclusão desfeita.', 'ok'); }
 
 /* ---------- ações ---------- */
@@ -32,6 +33,13 @@ async function applyBase(n) {
   state.selection = state.selection || { mod: 0, slot: null };
   if (dropped) toast(`${dropped} peça(s) removida(s): a nova base tem menos módulos.`);
   commit();
+}
+/** Carrega no configurador um set calculado pelo assistente ({base, modules}). */
+async function loadPlan(set) {
+  state.initialBase = set.base;
+  state.modules = set.modules.map((m) => ({ frac: null, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] }));
+  state.selection = { mod: 0, slot: null };
+  await applyBase(set.base); go(2, true);
 }
 const chooseBase = async (n) => { state.initialBase = n; await applyBase(n); };
 async function expandTo(nb) { const from = state.base; await applyBase(nb); toast(`Estrutura ampliada: ${from} → ${nb} módulos.`, 'ok'); pulse(); }
@@ -72,7 +80,7 @@ const A = {
   remove: async () => {
     const s = state.selection; if (!s || s.slot === null || !state.modules[s.mod].slots[s.slot]) return;
     const before = snap(), m = state.modules[s.mod], p = catalog[m.slots[s.slot]], from = state.base;
-    m.slots[s.slot] = null; m.colors[s.slot] = null; if (!m.slots.some(Boolean)) m.frac = null;
+    m.slots[s.slot] = null; m.colors[s.slot] = null; m.texts[s.slot] = ''; if (!m.slots.some(Boolean)) m.frac = null;
     state.selection = { mod: s.mod, slot: null }; commit(); await shrink();
     toast(`${p.model} ${p.frac} excluída` + (state.base !== from ? ` · base reduzida para ${state.base} módulos.` : '.'), '', { label: 'Desfazer', fn: () => restore(before) });
   },
@@ -85,7 +93,7 @@ const A = {
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
   reset: async (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = '';
-    state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.engraving = ''; state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
+    state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
   cart: () => { const payload = buildPayload(); window.dispatchEvent(new CustomEvent('madu:add-to-cart', { detail: payload }));
     if (window.MADU_CART && typeof window.MADU_CART.addItem === 'function') window.MADU_CART.addItem(payload);
     toast('Configuração pronta. A integração com o carrinho da loja ainda precisa ser conectada.', 'ok'); },
@@ -93,8 +101,8 @@ const A = {
 };
 export function buildPayload() {
   return { schema: 'madu-set-config/1', base: { initialModules: state.initialBase, modules: state.base, expanded: state.base !== state.initialBase },
-    modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si] }).filter(Boolean) })),
-    engraving: state.engraving || null, engravingPositionConfirmed: !ENGRAVING.provisional };
+    modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si], engraving: m.texts?.[si] || null }).filter(Boolean) })),
+    engravingAreaConfirmed: !ENGRAVING.provisional };
 }
 
 /* ---------- navegação ---------- */
@@ -102,7 +110,7 @@ function canGo(step) { if (step === 1) return true; if (!state.base) return fals
 function go(step, force) {
   if (!force && !canGo(step)) { toast(!state.base ? 'Escolha uma base primeiro.' : 'Adicione ao menos um Open Set primeiro.', 'err'); return; }
   state.step = step;
-  if (step === 4) viewer.setView('front'); else if (step === 5) { viewer.setView('persp'); }
+  if (step === 4) viewer.setView('top'); else if (step === 5) { viewer.setView('persp'); }
   if (step === 5) { state.snapshot = null; commit(); requestAnimationFrame(() => { state.snapshot = viewer.snapshot(); render(); }); return; }
   commit();
 }
@@ -120,7 +128,7 @@ function render() {
   if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   renderSelbar();
-  const inp = $('#eng'); if (inp) inp.oninput = () => { state.engraving = inp.value; $('#engc').textContent = `${inp.value.length}/${ENGRAVING.maxChars}`; viewer.setEngraving(state.engraving); };
+  const onRow = body.querySelector('.eg.on'); if (onRow && state.step === 4) onRow.scrollIntoView({ block: 'nearest' });
 }
 const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M7 7v4M9 7v4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 /** Barra de ação sobre o 3D: aparece ao selecionar uma peça (etapas 2 a 4), com o botão Excluir bem visível. */
@@ -132,7 +140,7 @@ function renderSelbar() {
   bar.innerHTML = `<span class="sb-dot" style="${UI.swatchStyle(c)}"></span><span class="sb-t"><b>${p.model} · ${p.frac}</b><small>${UI.moduleLabel(s.mod, state.modules.length)} · ${fmt(p.d)} mm</small></span>`
     + `<button class="sb-del" type="button" data-act="remove" aria-label="Excluir esta peça">${TRASH}Excluir</button><button class="sb-x" type="button" data-act="deselect" aria-label="Fechar seleção">✕</button>`;
 }
-function commit() { render(); viewer.sync(state); viewer.setEngraving(state.engraving, !!state.base); }
+function commit() { render(); viewer.sync(state); }
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -145,12 +153,24 @@ async function boot() {
       state.selection = { mod: p.mod, slot: p.slot };
       if (p.slot !== null) { const c = state.modules[p.mod].colors[p.slot]; if (c) state.activeColor = c; }
       commit(); } });
-    document.fonts?.ready?.then(() => viewer.setEngraving(state.engraving));
+    document.fonts?.ready?.then(() => viewer.invalidateText(state));
+    initAssistant({ catalog, loadPlan, button: $('#openAssist') });
   } catch (e) { console.error(e); $('#viewer').innerHTML = '<div class="fallback"><b>Não foi possível iniciar o 3D.</b><span>Seu navegador precisa de WebGL. Tente atualizar o navegador ou abrir em outro.</span></div>'; return; }
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { if (el.tagName === 'A') { /* download nativo */ if (!el.href) e.preventDefault(); return; } f(el); } });
   document.addEventListener('keydown', (e) => {
     if (e.target.closest('input,textarea') || state.step > 4 || state.selection?.slot == null) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); A.remove(); } else if (e.key === 'Escape') A.deselect();
+  });
+  const body = $('#panelBody');   // gravação: digitar não re-renderiza o painel (mantém o foco)
+  body.addEventListener('input', (e) => {
+    const k = e.target.dataset?.eng; if (!k) return; const [mi, si] = k.split(':').map(Number), m = state.modules[mi];
+    m.texts[si] = e.target.value; viewer.sync(state); e.target.parentElement.querySelector('.egh').innerHTML = UI.engraveHint(catalog[m.slots[si]], e.target.value);
+  });
+  body.addEventListener('focusin', (e) => {
+    const k = e.target.dataset?.eng; if (!k) return; const [mi, si] = k.split(':').map(Number);
+    if (state.selection?.mod === mi && state.selection?.slot === si) return;
+    state.selection = { mod: mi, slot: si }; viewer.sync(state); renderSelbar();
+    body.querySelectorAll('.eg').forEach((r) => r.classList.toggle('on', r.contains(e.target)));
   });
   $('#prev').onclick = () => go(state.step - 1, true);
   $('#next').onclick = () => go(state.step + 1);

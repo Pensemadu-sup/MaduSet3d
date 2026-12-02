@@ -1,6 +1,7 @@
 import { MODULE, COLORS, BASES, BASE_DIMS, ENGRAVING, FRACTIONS, PROVISIONAL_BASES } from './config.js';
 import { canPlace, fmt, fitsInFree, fracSummary } from './compat.js';
 import { findTarget, nextBase } from './expand.js';
+import { engraveArea, layoutText, engraveCapacity } from './engrave.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const colorOf = (id) => COLORS.find((c) => c.id === id) || COLORS[0];
@@ -88,21 +89,37 @@ export function stepColors(s, a, cat) {
 }
 
 /* ---------------- 4. Gravação ---------------- */
-export function stepEngrave(s) {
-  return `<h2>Gravação personalizada</h2><p class="lead">Digite o texto que será gravado no seu MAD.U SET. Ele aparece na hora no modelo 3D.</p>
-  <label class="fld" for="eng"><span>Texto da gravação</span><input id="eng" type="text" maxlength="${ENGRAVING.maxChars}" value="${esc(s.engraving)}" placeholder="Ex.: LABORATÓRIO CENTRAL" autocomplete="off"><em id="engc">${s.engraving.length}/${ENGRAVING.maxChars}</em></label>
-  <div class="note warn">${ico.lock}<span><b>Posição provisória.</b> Os GLBs não trazem a área de gravação. O texto está na face frontal da base, em capitais. Preciso do local, da fonte e do limite de caracteres reais para fechar esta etapa.</span></div>`;
+export function engraveHint(p, text) {
+  const area = engraveArea(p);
+  if (!area) return 'Esta peça não tem faixa livre para gravação.';
+  const t = (text || '').trim();
+  if (!t) return `Faixa de ${fmt(area.w, 0)} × ${fmt(area.h, 1)} mm · cabem cerca de ${engraveCapacity(area)} caracteres legíveis (estimativa)`;
+  const L = layoutText(t, area);
+  return L.ok ? `${t.length} caracteres · fonte ≈ ${fmt(L.fs, 1)} mm${L.lines.length > 1 ? ' · 2 linhas' : ''}` : `<span class="warn">Texto longo: a fonte ficaria em ≈ ${fmt(L.fs, 1)} mm. Vai para o 3D, mas pode ficar pequena demais para ler.</span>`;
+}
+export function stepEngrave(s, a, cat) {
+  const placed = [];
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) placed.push({ mi, si, id }); }));
+  if (!placed.length) return `<h2>Gravação personalizada</h2><p class="lead">Adicione ao menos um Open Set na etapa anterior.</p><button class="pri" data-act="goto" data-step="2">Voltar aos Open Sets</button>`;
+  const sel = s.selection && s.selection.slot !== null ? s.selection : null;
+  const rows = placed.map((p) => { const pc = cat[p.id], m = s.modules[p.mi], t = m.texts?.[p.si] || '', on = sel && sel.mod === p.mi && sel.slot === p.si;
+    return `<div class="eg ${on ? 'on' : ''}"><button class="eg-h" type="button" data-act="selpiece" data-mi="${p.mi}" data-si="${p.si}"><i style="${swatchStyle(colorOf(m.colors[p.si]))}"></i><b>${esc(pc.model)} · ${pc.frac}</b><small>${moduleLabel(p.mi, s.modules.length)}</small></button>
+      <input type="text" id="eg-${p.mi}-${p.si}" data-eng="${p.mi}:${p.si}" value="${esc(t)}" placeholder="Ex.: FENTANILA 0,05 mg/ml" autocomplete="off" aria-label="Gravação de ${esc(pc.model)} ${pc.frac}">
+      <span class="egh">${engraveHint(pc, t)}</span></div>`; }).join('');
+  return `<h2>Gravação personalizada</h2><p class="lead">Escreva o nome de cada Open Set (por exemplo, o medicamento). O texto aparece na faixa superior da peça, vista de cima. Não há limite de caracteres: o texto diminui para caber.</p>
+  <div class="eglist">${rows}</div>
+  <div class="note warn">${ico.lock}<span><b>Medidas provisórias.</b> A faixa é a área livre acima dos furos de cada peça. A MAD.U ainda precisa confirmar a área real, a fonte e o limite de caracteres.</span></div>`;
 }
 
 /* ---------------- 5. Resumo ---------------- */
 export function stepSummary(s, a, cat, img) {
-  const n = s.modules.length; const rows = []; let total = 0;
-  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++;
-    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td></tr>`); }));
+  const n = s.modules.length; const rows = []; let total = 0, engraved = 0;
+  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++; if ((m.texts?.[si] || '').trim()) engraved++;
+    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td><td>${esc(m.texts?.[si] || '—')}</td></tr>`); }));
   const bs = BASE_DIMS[s.base];
   return `<h2>Resumo da configuração</h2>
   ${img ? `<img class="snap" src="${img}" alt="Visualização final do seu MAD.U SET">` : ''}
-  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravação</dt><dd>${s.engraving ? esc(s.engraving.toUpperCase()) : '—'}</dd></div></dl>
-  ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
+  <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravações</dt><dd>${engraved} ${engraved === 1 ? 'peça' : 'peças'}</dd></div></dl>
+  ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th><th>Gravação</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
   <div class="rowbtns stack"><button class="pri big" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
 }

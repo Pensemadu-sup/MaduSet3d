@@ -33,7 +33,7 @@ export const usedModules = (modules) => {
 /** Base-alvo após remover peças: nunca abaixo da base inicial escolhida pelo cliente. */
 export const shrinkTarget = (modules, initialBase) => baseFor(Math.max(initialBase, usedModules(modules)));
 
-const clone = (m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors] });
+const clone = (m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...(m.texts || m.slots.map(() => ''))] });
 
 /**
  * Tenta esvaziar os últimos módulos realocando suas peças em módulos anteriores com espaço.
@@ -44,18 +44,18 @@ export function compact(modules, catalog, initialBase) {
   for (;;) {
     const used = usedModules(m); if (used <= 1) break;
     const L = used - 1, head = m.slice(0, L), items = [];
-    m[L].slots.forEach((id, i) => { if (id) items.push({ id, color: m[L].colors[i] }); });
+    m[L].slots.forEach((id, i) => { if (id) items.push({ id, color: m[L].colors[i], text: m[L].texts[i] }); });
     const trial = head.map(clone); let ok = true;
     for (const it of items) {
       const p = catalog[it.id]; const t = findTarget(trial, p, catalog, null);
       if (t < 0) { ok = false; break; }
       const mod = trial[t], si = nextFreeSlot(mod);
       if (si < 0) { ok = false; break; }
-      mod.slots[si] = it.id; mod.colors[si] = it.color;
+      mod.slots[si] = it.id; mod.colors[si] = it.color; mod.texts[si] = it.text;
     }
     if (!ok) break;
     for (let i = 0; i < L; i++) m[i] = trial[i];
-    m[L] = { frac: null, slots: m[L].slots.map(() => null), colors: m[L].colors.map(() => null) };
+    m[L] = { frac: null, slots: m[L].slots.map(() => null), colors: m[L].colors.map(() => null), texts: m[L].slots.map(() => '') };
   }
   const target = shrinkTarget(m, initialBase);
   return target !== null && target < modules.length ? { modules: m, target } : null;

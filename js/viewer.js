@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { MODULE, COLORS, BASE_COLOR, FRACTIONS } from './config.js';
+import { MODULE, COLORS, BASE_COLOR, FRACTIONS, ENGRAVING } from './config.js';
+import { engraveArea, layoutText, measureMm, lumaOf } from './engrave.js';
 import { loadModuleGeo, loadBase, loadPieceGeo } from './data.js';
 import { layoutModule } from './compat.js';
 
@@ -124,7 +125,7 @@ export class Viewer {
   async sync(state) {
     if (!this.baseN) return;
     const want = new Map();
-    state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`${mi}:${si}`, { id, color: m.colors[si], mi, si, frac: m.frac }); }));
+    state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (id) want.set(`${mi}:${si}`, { id, color: m.colors[si], mi, si, frac: m.frac, text: m.texts?.[si] || '' }); }));
     for (const [k, mesh] of this.pieces) {
       const w = want.get(k);
       if (!w || mesh.userData.id !== w.id) { this.root.remove(mesh); this.pieces.delete(k); }
@@ -155,6 +156,7 @@ export class Viewer {
   paint(mesh, w, state) {
     const s = state.selection; const sel = s && s.mod === w.mi && s.slot === w.si;
     mesh.material = this.colorMat(w.color, sel);
+    this.applyText(mesh, w);
   }
 
   /* ---------- seleção e guias ---------- */
@@ -177,22 +179,23 @@ export class Viewer {
     }
   }
 
-  /* ---------- gravação ---------- */
-  setEngraving(text, enabled = true) {
-    if (this.engrave) { this.root.remove(this.engrave); this.engrave.geometry.dispose(); this.engrave.material.map?.dispose(); this.engrave.material.dispose(); this.engrave = null; }
-    const t = (text || '').trim(); if (!t || !enabled || !this.baseN) return;
-    const maxW = Math.min(this.bounds.w - 14, 170), H = 9;
-    const cv = document.createElement('canvas'); cv.width = 1536; cv.height = Math.round(1536 * H / maxW);
-    const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height);
-    let fs = cv.height * 0.72; g.font = `700 ${fs}px Poppins, system-ui, sans-serif`;
-    const tw = g.measureText(t.toUpperCase()).width; if (tw > cv.width * 0.96) fs *= (cv.width * 0.96) / tw;
-    g.font = `700 ${fs}px Poppins, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillStyle = 'rgba(40,36,42,0.78)'; g.fillText(t.toUpperCase(), cv.width / 2, cv.height / 2 + fs * 0.04);
+  /* ---------- gravação (texto na faixa superior de cada peça, vista de cima) ---------- */
+  invalidateText(state) { this.fontRev = (this.fontRev || 0) + 1; return this.sync(state); }
+  applyText(mesh, w) {
+    const key = `${(w.text || '').trim()}|${w.color}|${this.fontRev || 0}`;
+    if (mesh.userData.txtKey === key) return; mesh.userData.txtKey = key;
+    if (mesh.userData.txt) { const o = mesh.userData.txt; mesh.remove(o); o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); mesh.userData.txt = null; }
+    const p = this.catalog[w.id], area = engraveArea(p), L = area && layoutText(w.text, area, measureMm); if (!L) return;
+    const PX = 28, cw = Math.round(area.w * PX), ch = Math.round(area.h * PX), cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    const g = cv.getContext('2d'), c = COLORS.find((x) => x.id === w.color) || COLORS[0];
+    g.font = `700 ${L.fs * PX}px Poppins, system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = lumaOf(c.hex) < 0.5 ? 'rgba(255,255,255,0.93)' : 'rgba(35,30,36,0.88)';
+    const lh = L.fs * ENGRAVING.lineGap * PX, y0 = ch / 2 - ((L.lines.length - 1) * lh) / 2;
+    L.lines.forEach((s, i) => g.fillText(s, cw / 2, y0 + i * lh + L.fs * PX * 0.04));
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-    const wCm = Math.min(maxW, (g.measureText(t.toUpperCase()).width / cv.width) * maxW + 4);
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(maxW, H), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
-    const zFront = this.bounds.cz + this.bounds.d / 2 + 0.08;
-    mesh.position.set(this.bounds.cx, MOD_Y, zFront); this.root.add(mesh); this.engrave = mesh;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(area.w, area.h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    plane.rotation.x = -Math.PI / 2; plane.position.set(0, mesh.geometry.boundingBox.max.y + 0.05, area.cz); plane.raycast = () => {};
+    mesh.add(plane); mesh.userData.txt = plane;
   }
 
   /* ---------- câmera ---------- */

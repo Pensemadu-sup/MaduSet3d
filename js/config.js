@@ -39,7 +39,11 @@ export const BASE_DIMS = { // catálogo MAD.U
   6: { catalog: '22 × 39 cm', note: 'montagem provisória' },
   8: { catalog: '29 × 39 cm' }, 10: { catalog: '36 × 39 cm' }, 12: { catalog: '44 × 39 cm' },
 };
-export const ENGRAVING = { maxChars: 24, provisional: true };
+// Gravação do nome na faixa superior de cada Open Set (vista de cima). TUDO provisório (a MAD.U ainda não confirmou):
+// não há limite de caracteres; o texto diminui para caber (até 2 linhas) e o sistema só avisa se a fonte ficar pequena.
+export const ENGRAVING = { provisional: true, margin: 1.2, maxFontMm: 5, minFontMm: 2.2, maxLines: 2, lineGap: 1.12, sampleChars: 'Dipirona sódica 500 mg' };
+// Destino do pedido do assistente "Montar pela minha lista". Preencha quando houver: endpoint (POST JSON) e/ou WhatsApp (somente números, com DDI).
+export const ASSISTANT = { endpoint: '', whatsapp: '', email: '' };
 // Frações do módulo: peças por módulo, passo entre peças (mm, medido nos GLBs / arquivos enviados) e profundidade.
 export const FRACTIONS = {
   '1/2': { slots: 2, pitch: 93.7, depth: 93.61 },
