@@ -1,31 +1,52 @@
 # MAD.U SET 3D — alterações (formato Ctrl+F / DE / PARA)
 
-Estas alterações são sobre a versão anterior que enviei (gravação por peça + assistente). Os arquivos já alterados estão nas pastas desta entrega.
+Botão **Pedir orçamento no WhatsApp** na etapa Resumo. Sobre a versão anterior que enviei.
 
-**Copie inteiros (novos ou reescritos):** `js/planner.js`, `js/form.js`, `js/ampolas.js`. **Edite à mão:** `js/config.js` e `css/styles.css`, abaixo. Os demais arquivos não mudaram. `data/ampolas.exemplo.json` mostra o formato da tabela medicamento + ml (renomeie para `data/ampolas.json` quando tiver os dados).
+**Copie inteiro:** `js/form.js`. **Edite à mão:** `js/ui.js`, `js/main.js` e `css/styles.css`, abaixo. Os demais arquivos não mudaram. O `js/config.js` do pacote já traz o seu número de WhatsApp.
 
 
 ---
-## js/config.js
+## js/ui.js
 
-### js/config.js · alteração 1
+### js/ui.js · alteração 1
 
-**Ctrl+F: procure** `// Destino do pedido do assistente "Montar pela minha lista". Preencha quando ho`
+**Ctrl+F: procure** `<div class="rowbtns stack"><button class="pri big" data-act="cart" ${total ? '' `
 
 **DE:**
 ```js
-// Destino do pedido do assistente "Montar pela minha lista". Preencha quando houver: endpoint (POST JSON) e/ou WhatsApp (somente números, com DDI).
-export const ASSISTANT = { endpoint: '', whatsapp: '', email: '' };
+  <div class="rowbtns stack"><button class="pri big" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
 ```
 **PARA:**
 ```js
-// Envio do pedido do assistente "Montar pela minha lista": planilha + WhatsApp.
-export const ASSISTANT = {
-  whatsapp: '',   // número da MAD.U só com dígitos e DDI (ex.: 5541999999999). Vazio: o WhatsApp abre para escolher o contato.
-  message: 'Olá, desejo o valor do orçamento desse MAD.U SET.',
-};
-// Regra de escolha das peças: ampola menor pode ir em furo maior (usa a peça maior, com menos peças). Confirmar com a MAD.U.
-export const PLANNER = { allowLargerHole: true };
+  <div class="rowbtns stack"><button class="pri big wa" data-act="whats" ${total ? '' : 'disabled'}>Pedir orçamento no WhatsApp</button><button class="pri big cart" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
+```
+
+
+---
+## js/main.js
+
+### js/main.js · alteração 1
+
+**Ctrl+F: procure** `import { initAssistant } from './form.js';`
+
+**DE:**
+```js
+import { initAssistant } from './form.js';
+```
+**PARA:**
+```js
+import { initAssistant, sendConfig } from './form.js';
+```
+
+### js/main.js · alteração 2
+
+**Ctrl+F: procure** `toast('Configuração pronta. A integração com o carrinho da loja ainda precisa se`
+
+**DE:** (nada; é uma inclusão logo DEPOIS dessa linha)
+
+**PARA:** cole depois da linha encontrada:
+```js
+  whats: () => { if (!state.modules.some((m) => m.slots.some(Boolean))) return; sendConfig(state, (t, k, html) => toast(html ? t.replace(/<[^>]+>/g, '') : t, k)); },
 ```
 
 
@@ -40,10 +61,8 @@ export const PLANNER = { allowLargerHole: true };
 
 **PARA:** cole depois da linha encontrada:
 ```css
-/* assistente: tabela de ampolas, envio */
-.r-top{grid-template-columns:30px 1.3fr .6fr 1fr 40px}
-.auto{margin:0;padding:10px 12px;border-radius:12px;background:rgba(28,122,70,.12);color:var(--ok);font-size:13px;line-height:1.4} .auto b{display:block}
-.lnk{justify-self:start;font-size:12.5px;color:var(--lilac-d);text-decoration:underline;min-height:36px} .msg a{color:var(--lilac-d);font-weight:600}
-@media (max-width:700px){.r-top{grid-template-columns:30px 1fr 40px} .r-top .f-ml{grid-column:2/3;grid-row:2} .r-top .f-str{grid-column:2/3;grid-row:3}}
+/* resumo: pedir orçamento no WhatsApp */
+.pri.big.wa{background:#25D366;color:#08301a} .pri.big.wa:hover:not(:disabled){background:#1fb859;color:#08301a}
+.pri.big.cart{background:transparent;border:2px solid var(--text);color:var(--text)} .pri.big.cart:hover:not(:disabled){background:var(--text);color:var(--bg)}
 
 ```
