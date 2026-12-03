@@ -174,3 +174,9 @@ svg{display:block} .card em svg,.why svg,.note svg,.pri svg{width:14px;height:14
 .chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.4;min-height:44px} .chk input{width:22px;height:22px;margin-top:0;flex:none;accent-color:var(--lilac)}
 .msg{min-height:1.4em;margin:8px 0 0;font-size:13px} .msg.err{color:var(--err)} .msg.ok{color:var(--ok)}
 @media (max-width:700px){.assist{width:100vw;max-height:100dvh;border-radius:0;height:100dvh} .as{max-height:100dvh} .r-top{grid-template-columns:30px 1fr 40px} .r-top .f-str{grid-column:2/3;grid-row:2} .kpis{grid-template-columns:repeat(2,1fr)} .as-f{flex-direction:column;align-items:stretch} .as-fr{justify-content:stretch} .as-fr>*{flex:1}}
+
+/* assistente: tabela de ampolas, envio */
+.r-top{grid-template-columns:30px 1.3fr .6fr 1fr 40px}
+.auto{margin:0;padding:10px 12px;border-radius:12px;background:rgba(28,122,70,.12);color:var(--ok);font-size:13px;line-height:1.4} .auto b{display:block}
+.lnk{justify-self:start;font-size:12.5px;color:var(--lilac-d);text-decoration:underline;min-height:36px} .msg a{color:var(--lilac-d);font-weight:600}
+@media (max-width:700px){.r-top{grid-template-columns:30px 1fr 40px} .r-top .f-ml{grid-column:2/3;grid-row:2} .r-top .f-str{grid-column:2/3;grid-row:3}}
