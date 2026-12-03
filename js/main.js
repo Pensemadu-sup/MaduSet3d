@@ -190,6 +190,11 @@ async function boot() {
     state.selection = { mod: mi, slot: si }; viewer.sync(state); renderSelbar();
     body.querySelectorAll('.eg').forEach((r) => r.classList.toggle('on', r.contains(e.target)));
   });
+  $('#startManual')?.addEventListener('click', () => {
+    const first = document.querySelector('.card.base'), grid = document.querySelector('.bases');
+    first?.scrollIntoView({ behavior: 'smooth', block: 'center' }); first?.focus({ preventScroll: true });
+    grid?.classList.remove('nudge'); void grid?.offsetWidth; grid?.classList.add('nudge'); setTimeout(() => grid?.classList.remove('nudge'), 1400);
+  });
   $('#prev').onclick = () => go(state.step - 1, true);
   $('#next').onclick = () => go(state.step + 1);
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => viewer.setView(b.dataset.view)));

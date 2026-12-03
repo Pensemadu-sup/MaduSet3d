@@ -31,7 +31,18 @@ export class Viewer {
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI * 0.495;
     this.controls.screenSpacePanning = true;
-    this.controls.addEventListener('start', () => { this.tween = null; });
+    this.controls.addEventListener('start', () => { this.tween = null; this.zoomGoal = null; });
+    this.controls.zoomSpeed = 0.5;   // pinça no toque: mais lenta que o padrão
+    this.zoomGoal = null;
+    // Roda do mouse / trackpad: zoom proporcional e suavizado (distância-alvo que a câmera persegue no loop)
+    el.addEventListener('wheel', (e) => {
+      e.preventDefault(); e.stopPropagation(); if (!this.baseN) return;
+      const k = e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1;
+      const dy = Math.max(-80, Math.min(80, e.deltaY * k)) * (e.ctrlKey ? 2.5 : 1);
+      const cur = this.camera.position.distanceTo(this.controls.target);
+      this.zoomGoal = Math.min(this.controls.maxDistance, Math.max(this.controls.minDistance, (this.zoomGoal ?? cur) * Math.exp(dy * 0.0009)));
+      this.tween = null;
+    }, { passive: false, capture: true });
 
     const key = new THREE.DirectionalLight('#fff4e6', 2.2);
     key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.6;
@@ -200,7 +211,7 @@ export class Viewer {
 
   /* ---------- câmera ---------- */
   setView(name, animate = true, refit = false) {
-    this.currentView = name; const b = this.bounds; const fov = this.camera.fov * Math.PI / 180;
+    this.currentView = name; this.zoomGoal = null; const b = this.bounds; const fov = this.camera.fov * Math.PI / 180;
     const r = Math.hypot(b.w, b.d) / 2;
     const hfov = 2 * Math.atan(Math.tan(fov / 2) * this.camera.aspect);
     const dist = (r * 1.12) / Math.tan(Math.min(fov, hfov) / 2);
@@ -242,6 +253,11 @@ export class Viewer {
       const k = Math.min(1, (now - this.tween.t0) / this.tween.dur), e = ease(k);
       this.camera.position.lerpVectors(this.tween.fromP, this.tween.toP, e); this.controls.target.lerpVectors(this.tween.fromT, this.tween.toT, e);
       if (k >= 1) this.tween = null;
+    }
+    if (this.zoomGoal != null && !this.tween) {
+      const off = this.camera.position.clone().sub(this.controls.target), d = off.length(), nd = d + (this.zoomGoal - d) * 0.12;
+      if (Math.abs(this.zoomGoal - nd) < 0.05) this.zoomGoal = null;
+      off.setLength(nd); this.camera.position.copy(this.controls.target).add(off);
     }
     for (const m of this.pieces.values()) { // entrada suave da peça e deslizamento ao reorganizar
       const age = (now - m.userData.born) / 380;
