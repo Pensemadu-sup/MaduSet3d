@@ -180,3 +180,7 @@ svg{display:block} .card em svg,.why svg,.note svg,.pri svg{width:14px;height:14
 .auto{margin:0;padding:10px 12px;border-radius:12px;background:rgba(28,122,70,.12);color:var(--ok);font-size:13px;line-height:1.4} .auto b{display:block}
 .lnk{justify-self:start;font-size:12.5px;color:var(--lilac-d);text-decoration:underline;min-height:36px} .msg a{color:var(--lilac-d);font-weight:600}
 @media (max-width:700px){.r-top{grid-template-columns:30px 1fr 40px} .r-top .f-ml{grid-column:2/3;grid-row:2} .r-top .f-str{grid-column:2/3;grid-row:3}}
+
+/* resumo: pedir orçamento no WhatsApp */
+.pri.big.wa{background:#25D366;color:#08301a} .pri.big.wa:hover:not(:disabled){background:#1fb859;color:#08301a}
+.pri.big.cart{background:transparent;border:2px solid var(--text);color:var(--text)} .pri.big.cart:hover:not(:disabled){background:var(--text);color:var(--bg)}
