@@ -4,7 +4,7 @@ import { canPlace, nextFreeSlot, fmt } from './compat.js';
 import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
-import { initAssistant } from './form.js';
+import { initAssistant, sendConfig } from './form.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
@@ -20,6 +20,19 @@ let tt; function toast(msg, kind = '', action = null) {
 }
 const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] })) });
 async function restore(b) { state.modules = b.modules; await applyBase(b.base); state.selection = b.selection; commit(); toast('Exclusão desfeita.', 'ok'); }
+
+/** Foto da vista superior (sem seleção), em PNG com o fundo laranja da MAD.U; a câmera volta como estava. */
+async function topPhoto() {
+  const v = viewer, pos = v.camera.position.clone(), tg = v.controls.target.clone(), view = v.currentView;
+  await v.sync({ ...state, selection: null }); v.setView('top', false);
+  const url = v.snapshot();
+  v.camera.position.copy(pos); v.controls.target.copy(tg); v.controls.update(); v.currentView = view; v.sync(state);
+  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const g = c.getContext('2d');
+  g.fillStyle = '#F39227'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+  return new File([blob], 'madu-set-vista-superior.png', { type: 'image/png' });
+}
 
 /* ---------- ações ---------- */
 async function applyBase(n) {
@@ -97,6 +110,11 @@ const A = {
   cart: () => { const payload = buildPayload(); window.dispatchEvent(new CustomEvent('madu:add-to-cart', { detail: payload }));
     if (window.MADU_CART && typeof window.MADU_CART.addItem === 'function') window.MADU_CART.addItem(payload);
     toast('Configuração pronta. A integração com o carrinho da loja ainda precisa ser conectada.', 'ok'); },
+  whats: async () => {
+    if (!state.modules.some((m) => m.slots.some(Boolean))) return;
+    let photo = null; try { photo = await topPhoto(); } catch (e) { console.error(e); }
+    sendConfig(state, (t, k, html) => toast(html ? t.replace(/<[^>]+>/g, '') : t, k), photo ? [photo] : []);
+  },
   copy: async () => { const txt = JSON.stringify(buildPayload(), null, 2); try { await navigator.clipboard.writeText(txt); toast('Configuração copiada.', 'ok'); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Configuração copiada.', 'ok'); } catch { toast('Não foi possível copiar automaticamente.', 'err'); } ta.remove(); } },
 };
 export function buildPayload() {

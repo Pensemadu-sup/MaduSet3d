@@ -118,31 +118,41 @@ function sheets() {
   r.kits.forEach((k) => k.sets.forEach((s, si) => s.modules.forEach((m, mi) => m.slots.forEach((id, i) => { if (id) mont.push([k.name, `Set ${si + 1} (${s.base} módulos)`, mi + 1, cat[id].model, cat[id].frac, COLORS.find((c) => c.id === m.colors[i])?.name || '', m.texts[i]]); }))));
   return { resumo, pedido, mont };
 }
-async function makeFile() {
-  const { resumo, pedido, mont } = sheets();
+const orderDefs = () => { const { resumo, pedido, mont } = sheets(); return [['Resumo', resumo, [22, 40]], ['Pedido', pedido, [28, 11, 18, 18, 16, 15, 10, 11, 12, 48]], ['Montagem', mont, [18, 24, 9, 16, 8, 12, 36]]]; };
+/** defs: [[nome da aba, linhas, larguras das colunas], ...] -> arquivo .xlsx (ou .csv se a biblioteca não carregar). */
+async function makeFile(defs = orderDefs()) {
   try {
     const X = await loadXlsx(), wb = X.utils.book_new();
-    [['Resumo', resumo, [22, 40]], ['Pedido', pedido, [28, 11, 18, 18, 16, 15, 10, 11, 12, 48]], ['Montagem', mont, [18, 24, 9, 16, 8, 12, 36]]].forEach(([n, rows, w]) => { const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = w.map((x) => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n); });
+    defs.forEach(([n, rows, w]) => { const ws = X.utils.aoa_to_sheet(rows); ws['!cols'] = w.map((x) => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n); });
     return new File([X.write(wb, { bookType: 'xlsx', type: 'array' })], 'pedido-madu-set.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   } catch { // sem acesso à biblioteca: CSV abre no Excel
     const csv = (rows) => rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
-    return new File(['\uFEFF' + [resumo, [], pedido, [], mont].map(csv).join('\n')], 'pedido-madu-set.csv', { type: 'text/csv;charset=utf-8' });
+    return new File(['\uFEFF' + defs.map((d) => csv(d[1])).join('\n\n')], 'pedido-madu-set.csv', { type: 'text/csv;charset=utf-8' });
   }
 }
 function saveFile(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
 function msg(t, kind = '', html = false) { const m = dlg.querySelector('#as-msg'); if (m) { m[html ? 'innerHTML' : 'textContent'] = t; m.className = 'msg ' + kind; } }
 const waUrl = () => `https://wa.me/${ASSISTANT.whatsapp || ''}?text=${encodeURIComponent(ASSISTANT.message)}`;
-async function sendWhats() {
+async function sendWhats(defs = orderDefs(), notify = msg, extra = []) {
   const mobile = !!navigator.canShare && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const tab = mobile ? null : window.open('about:blank', '_blank');   // abre já, dentro do clique, para o navegador não bloquear
-  msg('Gerando a planilha…');
-  const file = await makeFile();
-  if (mobile && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: ASSISTANT.message }); msg('Escolha o WhatsApp para enviar.', 'ok'); return; } catch (e) { if (e.name === 'AbortError') { msg(''); return; } }
+  notify('Gerando a planilha…');
+  const file = await makeFile(defs), files = [file, ...extra], names = files.map((f) => `"${f.name}"`).join(' e ');
+  if (mobile && navigator.canShare({ files })) {
+    try { await navigator.share({ files, text: ASSISTANT.message }); notify('Escolha o WhatsApp para enviar.', 'ok'); return; } catch (e) { if (e.name === 'AbortError') { notify(''); return; } }
   }
-  saveFile(file);
-  if (tab) { tab.opener = null; tab.location.href = waUrl(); msg(`Baixamos a planilha "${file.name}". No WhatsApp, anexe o arquivo (clipe) e envie.`, 'ok'); }
-  else msg(`Baixamos a planilha "${file.name}". <a href="${waUrl()}" target="_blank" rel="noopener">Abrir o WhatsApp</a> e anexar o arquivo.`, 'ok', true);
+  files.forEach((f, i) => setTimeout(() => saveFile(f), i * 500));
+  if (tab) { tab.opener = null; tab.location.href = waUrl(); notify(`Baixamos ${names}. No WhatsApp, anexe ${files.length > 1 ? 'os arquivos' : 'o arquivo'} (clipe) e envie.`, 'ok'); }
+  else notify(`Baixamos ${names}. <a href="${waUrl()}" target="_blank" rel="noopener">Abrir o WhatsApp</a> e anexar.`, 'ok', true);
+}
+
+/** Pedido de orçamento a partir da montagem feita no configurador 3D (etapa Resumo). */
+export function sendConfig(state, notify, extra = []) {
+  const rows = [['Módulo', 'Open Set', 'Fração', 'Medidas (mm)', 'Cor', 'Gravação']]; let total = 0;
+  state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; total++; const p = cat[id];
+    rows.push([mi + 1, p.model, p.frac, `${p.w} × ${p.d} × ${p.h}`, COLORS.find((c) => c.id === m.colors[si])?.name || '', m.texts?.[si] || '']); }));
+  const resumo = [['Montagem MAD.U SET (configurador 3D)'], ['Data', new Date().toLocaleString('pt-BR')], ['Base', `${state.base} módulos (${BASE_DIMS[state.base].catalog})`], ['Base inicial escolhida', `${state.initialBase} módulos`], ['Open Sets', total]];
+  return sendWhats([['Resumo', resumo, [24, 40]], ['Montagem', rows, [9, 16, 8, 22, 14, 36]]], notify, extra);
 }
 
 /* ---------------- CSV de entrada ---------------- */
