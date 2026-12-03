@@ -1,6 +1,6 @@
 // Calcula, a partir da lista de medicamentos do cliente, quais Open Sets, módulos e sets (bases) são necessários.
 // Lógica pura (sem DOM). Usa as mesmas regras de encaixe do configurador (compat.js).
-import { BASES } from './config.js';
+import { BASES, PLANNER } from './config.js';
 import { canPlace, nextFreeSlot } from './compat.js';
 
 /** Tipo do furo de um Open Set: "15 mm ×3" -> "15 mm". */
@@ -14,27 +14,44 @@ export function capacityOf(p) {
   let m = p.desc.match(/(\d+)\s+rasgos?\s+de\s+(\d+)\s+furos/i); if (m) return +m[1] * +m[2];
   m = p.desc.match(/(\d+)\s+furos?/i); return m ? +m[1] : p.nholes;
 }
-export const labelOf = (l) => [l.name.trim(), (l.strength || '').trim()].filter(Boolean).join(' ');
+export const labelOf = (l) => [l.name.trim(), (l.strength || '').trim(), l.ml ? `${String(l.ml).trim()} ml` : ''].filter(Boolean).join(' ');
 const newMod = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 const TIE = 0.5; // mm: diferenças menores que isso contam como empate (prefere menos peças)
 
-/** Menor profundidade de módulo que guarda `qty` ampolas do tipo `type`. Retorna {pieces, capacity} ou null. */
-export function pickPieces(cat, type, qty) {
+/** Combinação de peças de UM tipo de furo para `qty` ampolas: menos peças primeiro; depois menor profundidade. */
+function bestForType(cat, type, qty) {
   const C = Object.values(cat).filter((p) => holeType(p) === type).map((p) => ({ p, c: capacityOf(p) }));
-  if (!C.length || qty < 1) return null;
+  if (!C.length) return null;
   const N = qty + Math.max(...C.map((x) => x.c)), best = Array(N + 1).fill(null);
-  best[0] = { depth: 0, n: 0, from: -1, item: null };
-  const better = (a, b) => !b || a.depth < b.depth - TIE || (Math.abs(a.depth - b.depth) <= TIE && a.n < b.n);
+  best[0] = { n: 0, depth: 0, from: -1, item: null };
+  const less = (a, b) => !b || a.n < b.n || (a.n === b.n && a.depth < b.depth - 1e-6);
   for (let k = 1; k <= N; k++) for (const it of C) {
     if (k < it.c || !best[k - it.c]) continue;
-    const pv = best[k - it.c], cand = { depth: pv.depth + it.p.d, n: pv.n + 1, from: k - it.c, item: it.p };
-    if (better(cand, best[k])) best[k] = cand;
+    const pv = best[k - it.c], cand = { n: pv.n + 1, depth: pv.depth + it.p.d, from: k - it.c, item: it.p };
+    if (less(cand, best[k])) best[k] = cand;
   }
   let pick = null;
-  for (let k = qty; k <= N; k++) if (best[k] && (!pick || better(best[k], pick.b) || (!better(pick.b, best[k]) && k < pick.k && Math.abs(best[k].depth - pick.b.depth) <= TIE && best[k].n === pick.b.n))) pick = { k, b: best[k] };
+  for (let k = qty; k <= N; k++) if (best[k] && (!pick || less(best[k], pick.b))) pick = { k, b: best[k] };
   if (!pick) return null;
   const pieces = []; for (let k = pick.k; k > 0; k = best[k].from) pieces.push(best[k].item);
-  return { pieces, capacity: pick.k };
+  return { pieces, capacity: pick.k, n: pick.b.n, depth: pick.b.depth, hole: parseInt(type) || 0, type };
+}
+
+/**
+ * Escolhe as peças para `qty` ampolas do tipo `type`. Com PLANNER.allowLargerHole, ampolas redondas também podem ir em
+ * furos MAIORES (ex.: 12 ampolas de 12 mm em 1 peça 1/2 de 15 mm, em vez de 3 peças 1/6). Critério: menos peças,
+ * depois menor profundidade, depois o furo mais justo. Retorna {pieces, capacity, type} ou null.
+ */
+export function pickPieces(cat, type, qty) {
+  if (qty < 1) return null;
+  const types = PLANNER.allowLargerHole && kindOf(type) === 'round'
+    ? holeTypes(cat).filter((t) => kindOf(t) === 'round' && parseInt(t) >= parseInt(type)) : [type];
+  let best = null;
+  for (const t of types) {
+    const r = bestForType(cat, t, qty); if (!r) continue;
+    if (!best || r.n < best.n || (r.n === best.n && (r.depth < best.depth - TIE || (Math.abs(r.depth - best.depth) <= TIE && r.hole < best.hole)))) best = r;
+  }
+  return best;
 }
 
 /** Distribui as peças em módulos (maiores primeiro, encaixe mais justo), pelas mesmas regras do configurador. */
@@ -75,7 +92,7 @@ export function planOrder(lines, cat) {
     if (!l.type) { perLine.set(l.id, { status: 'pending' }); pending.push({ line: l, why: 'tipo de ampola a confirmar' }); continue; }
     const pk = pickPieces(cat, l.type, q);
     if (!pk) { perLine.set(l.id, { status: 'nopiece' }); pending.push({ line: l, why: `ainda não há Open Set de ${l.type}` }); continue; }
-    perLine.set(l.id, { status: 'ok', pieces: pk.pieces, capacity: pk.capacity, qty: q });
+    perLine.set(l.id, { status: 'ok', pieces: pk.pieces, capacity: pk.capacity, qty: q, type: pk.type });
     const kit = (l.kit || '').trim() || 'Meu kit';
     if (!kitMap.has(kit)) kitMap.set(kit, []);
     pk.pieces.forEach((p) => kitMap.get(kit).push({ p, color: l.color || 'branco', text: labelOf(l), line: l }));

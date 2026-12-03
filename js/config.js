@@ -42,8 +42,13 @@ export const BASE_DIMS = { // catálogo MAD.U
 // Gravação do nome na faixa superior de cada Open Set (vista de cima). TUDO provisório (a MAD.U ainda não confirmou):
 // não há limite de caracteres; o texto diminui para caber (até 2 linhas) e o sistema só avisa se a fonte ficar pequena.
 export const ENGRAVING = { provisional: true, margin: 1.2, maxFontMm: 5, minFontMm: 2.2, maxLines: 2, lineGap: 1.12, sampleChars: 'Dipirona sódica 500 mg' };
-// Destino do pedido do assistente "Montar pela minha lista". Preencha quando houver: endpoint (POST JSON) e/ou WhatsApp (somente números, com DDI).
-export const ASSISTANT = { endpoint: '', whatsapp: '', email: '' };
+// Envio do pedido do assistente "Montar pela minha lista": planilha + WhatsApp.
+export const ASSISTANT = {
+  whatsapp: '',   // número da MAD.U só com dígitos e DDI (ex.: 5541999999999). Vazio: o WhatsApp abre para escolher o contato.
+  message: 'Olá, desejo o valor do orçamento desse MAD.U SET.',
+};
+// Regra de escolha das peças: ampola menor pode ir em furo maior (usa a peça maior, com menos peças). Confirmar com a MAD.U.
+export const PLANNER = { allowLargerHole: true };
 // Frações do módulo: peças por módulo, passo entre peças (mm, medido nos GLBs / arquivos enviados) e profundidade.
 export const FRACTIONS = {
   '1/2': { slots: 2, pitch: 93.7, depth: 93.61 },

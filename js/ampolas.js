@@ -1,0 +1,26 @@
+// Tabela da MAD.U: medicamento + volume (ml) -> tamanho médio da ampola. Opcional: data/ampolas.json.
+// Formato: { "items": [ { "name": "Dipirona", "ml": 2, "diameter": 15, "kind": "round" } ] }
+//   diameter = tamanho médio do corpo da ampola em mm; kind = round (padrão) | square | blister.
+// O cliente NÃO vê os mm: o sistema escolhe o furo (o menor furo redondo >= diameter; o planner pode subir de furo).
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const num = (v) => { const n = parseFloat(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : null; };
+let rows = [];
+
+export async function loadAmpolas(root = 'data') {
+  try {
+    const r = await fetch(`${root}/ampolas.json`); if (!r.ok) return;
+    const j = await r.json();
+    rows = (j.items || j).map((x) => ({ name: x.name, key: norm(x.name), ml: num(x.ml), diameter: num(x.diameter), kind: x.kind || 'round' })).filter((x) => x.key && x.diameter);
+  } catch { rows = []; }
+}
+export const hasAmpolas = () => rows.length > 0;
+export const ampolaNames = () => [...new Set(rows.map((r) => r.name))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+export const ampolaVolumes = (name) => [...new Set(rows.filter((r) => r.key === norm(name) && r.ml !== null).map((r) => r.ml))].sort((a, b) => a - b);
+/** {kind, diameter} ou null. Sem volume informado, só resolve se o medicamento tiver um único tamanho. */
+export function lookupAmpola(name, ml) {
+  const k = norm(name); if (!k) return null;
+  const same = rows.filter((r) => r.key === k); if (!same.length) return null;
+  const v = num(ml);
+  if (v !== null) { const hit = same.find((r) => r.ml === v); return hit ? { kind: hit.kind, diameter: hit.diameter } : null; }
+  return new Set(same.map((r) => `${r.kind}:${r.diameter}`)).size === 1 ? { kind: same[0].kind, diameter: same[0].diameter } : null;
+}
