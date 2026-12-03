@@ -16,7 +16,6 @@
     <a class="logo" href="#" aria-label="MAD.U SET"><span class="wm">MAD.U</span><span class="pill"><i></i><b>SET</b></span></a>
     <nav id="steps" class="steps" aria-label="Etapas"></nav>
     <span id="count" class="count"></span>
-    <button id="openAssist" class="pri sm" type="button">Montar pela minha lista</button>
     <button id="resetTop" class="ghost sm" type="button">Reiniciar</button>
   </header>
   <main class="main">
@@ -31,7 +30,14 @@
       <div id="selbar" class="selbar" role="toolbar" aria-label="Peça selecionada" hidden></div>
       <p class="hint">Arraste para girar · role ou pince para o zoom · clique numa peça para selecionar</p>
       <div class="loader" aria-hidden="true"><i></i></div>
-      <div class="empty"><b>Comece escolhendo a base</b><span>O modelo 3D aparece aqui.</span></div>
+      <div class="empty">
+        <b>Como você quer começar?</b>
+        <span>Monte do zero ou deixe a gente calcular pela sua lista de medicamentos.</span>
+        <div class="start">
+          <button id="openAssist" class="startbtn main" type="button"><strong>Preencher minha lista</strong><small>Informe os medicamentos e calculamos o set para você</small></button>
+          <button id="startManual" class="startbtn alt" type="button"><strong>Configurar manualmente</strong><small>Escolha a base e monte peça por peça</small></button>
+        </div>
+      </div>
     </section>
     <aside class="panel" aria-label="Personalização">
       <div id="panelBody" class="panel-body"></div>
