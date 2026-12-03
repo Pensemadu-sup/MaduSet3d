@@ -2,7 +2,7 @@
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
 import { COLORS, ASSISTANT, BASE_DIMS } from './config.js';
 import { holeTypes, kindOf, planOrder } from './planner.js';
-import { loadAmpolas, hasAmpolas, ampolaNames, ampolaVolumes, lookupAmpola } from './ampolas.js';
+import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola } from './ampolas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'madu-assist-draft/2';
@@ -27,7 +27,7 @@ export async function initAssistant(o) {
   cat = o.catalog; loadPlan = o.loadPlan; dlg = document.getElementById('assist'); restoreDraft();
   o.button?.addEventListener('click', open);
   dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange);
-  await loadAmpolas();
+  await Promise.all([loadAmpolas(), loadMedicamentos()]);
 }
 function open() { view = 'list'; render(); if (!dlg.open) dlg.showModal(); }
 
@@ -45,7 +45,7 @@ function midHtml(l) {
   return `<div class="f"><span>Tipo de ampola</span>${miss}<div class="seg" role="group" aria-label="Tipo de ampola">${seg}</div>${er.kind ? '<em class="err">Escolha o tipo (ou "Não sei").</em>' : ''}</div>${sub}${qty}`;
 }
 function rowHtml(l, i) {
-  const er = errors[l.id] || {}, vols = ampolaVolumes(l.name);
+  const er = errors[l.id] || {}, vols = allVolumes(l.name);
   return `<li class="row" data-id="${l.id}">
     <div class="r-top"><span class="r-n">${i + 1}</span>
       <label class="f f-name"><span>Medicamento</span><input data-f="name" value="${esc(l.name)}" placeholder="Ex.: Fentanila" autocomplete="off" list="dl-names" ${er.name ? 'aria-invalid="true"' : ''}>${er.name ? '<em class="err">Informe o nome.</em>' : ''}</label>
@@ -61,7 +61,7 @@ function rowHtml(l, i) {
 }
 function listHtml() {
   return `<form class="as" novalidate onsubmit="return false"><header class="as-h"><div><h2 id="as-title">Monte seu MAD.U SET pela sua lista</h2><p>Conte o que você guarda. A gente calcula quantos módulos e sets você precisa e mostra em 3D.</p></div><button type="button" class="x big" data-a="close" aria-label="Fechar">✕</button></header>
-    <div class="as-scroll"><datalist id="dl-names">${ampolaNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
+    <div class="as-scroll"><datalist id="dl-names">${allNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
       <div class="as-tools"><button type="button" class="ghost sm" data-a="csv-tpl">Baixar planilha modelo</button><label class="ghost sm filebtn">Importar planilha (.csv)<input type="file" accept=".csv,text/csv" data-a="csv-file" hidden></label></div>
       <ol class="rows">${lines.map(rowHtml).join('')}</ol>
       <button type="button" class="add" data-a="add">+ Adicionar medicamento</button></div>
@@ -205,7 +205,8 @@ function onInput(e) {
     if (errors[l.id]) { delete errors[l.id][t.dataset.f]; t.removeAttribute('aria-invalid'); }
     if (t.dataset.f === 'name' || t.dataset.f === 'ml') {   // pode mudar a identificação automática: atualiza só a parte do tipo
       const row = t.closest('.row'), mid = row.querySelector('.r-mid'); mid.innerHTML = midHtml(l);
-      if (t.dataset.f === 'name') row.querySelector(`#dl-ml-${l.id}`).innerHTML = ampolaVolumes(l.name).map((v) => `<option value="${v}">`).join('');
+      if (!l.strength.trim()) { const c = medConc(l.name, l.ml); if (c) { l.strength = c; row.querySelector('[data-f="strength"]').value = c; } }
+      if (t.dataset.f === 'name') row.querySelector(`#dl-ml-${l.id}`).innerHTML = allVolumes(l.name).map((v) => `<option value="${v}">`).join('');
     }
     save(); updateLive();
   } else if (t.dataset.c) { cust[t.dataset.c] = t.value; save(); }

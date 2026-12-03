@@ -24,3 +24,23 @@ export function lookupAmpola(name, ml) {
   if (v !== null) { const hit = same.find((r) => r.ml === v); return hit ? { kind: hit.kind, diameter: hit.diameter } : null; }
   return new Set(same.map((r) => `${r.kind}:${r.diameter}`)).size === 1 ? { kind: same[0].kind, diameter: same[0].diameter } : null;
 }
+
+/* ---- Lista de apoio: medicamentos e apresentações (data/medicamentos.json). Só sugere nome, volume e concentração. ---- */
+let meds = [];
+export async function loadMedicamentos(root = 'data') {
+  try {
+    const r = await fetch(`${root}/medicamentos.json`); if (!r.ok) return;
+    meds = ((await r.json()).items || []).map((x) => ({ name: x.name, key: norm(x.name), apres: x.apres || [] }));
+  } catch { meds = []; }
+}
+export const allNames = () => [...new Set([...ampolaNames(), ...meds.map((m) => m.name)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+export const allVolumes = (name) => {
+  const k = norm(name), fromMeds = meds.filter((m) => m.key === k).flatMap((m) => m.apres.map((a) => num(a.ml)));
+  return [...new Set([...ampolaVolumes(name), ...fromMeds.filter((v) => v !== null)])].sort((a, b) => a - b);
+};
+/** Concentração sugerida quando medicamento + volume têm uma única apresentação na lista de apoio; senão ''. */
+export function medConc(name, ml) {
+  const m = meds.find((x) => x.key === norm(name)), v = num(ml); if (!m || v === null) return '';
+  const hit = m.apres.filter((a) => num(a.ml) === v && a.conc);
+  return new Set(hit.map((a) => a.conc)).size === 1 ? hit[0].conc : '';
+}
