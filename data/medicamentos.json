@@ -1,0 +1,885 @@
+{
+ "_aviso": "Lista de apoio gerada a partir de conhecimento geral das apresentações mais comuns (sedação, anestesia, emergência). Apresentações variam por fabricante e mudam com o tempo: um farmacêutico deve revisar antes de uso oficial. Esta lista NÃO traz medidas físicas das ampolas.",
+ "items": [
+  {
+   "name": "Adenosina",
+   "apres": [
+    {
+     "conc": "3 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Adrenalina",
+   "apres": [
+    {
+     "conc": "1 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Alfentanila",
+   "apres": [
+    {
+     "conc": "0,5 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    },
+    {
+     "conc": "0,5 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Amiodarona",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 3,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Atracúrio",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 2.5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "10 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Atropina",
+   "apres": [
+    {
+     "conc": "0,25 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    },
+    {
+     "conc": "0,5 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Bicarbonato de sódio 8,4%",
+   "apres": [
+    {
+     "conc": "84 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Bupivacaína 0,5%",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 20,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Bupivacaína 0,5% hiperbárica",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 4,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Butilbrometo de escopolamina",
+   "apres": [
+    {
+     "conc": "20 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cetamina",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 10,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cetorolaco",
+   "apres": [
+    {
+     "conc": "30 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cisatracúrio",
+   "apres": [
+    {
+     "conc": "2 mg/mL",
+     "ml": 2.5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "2 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "2 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Clonidina",
+   "apres": [
+    {
+     "conc": "150 mcg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cloreto de cálcio 10%",
+   "apres": [
+    {
+     "conc": "100 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cloreto de potássio 19,1%",
+   "apres": [
+    {
+     "conc": "191 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cloreto de sódio 0,9%",
+   "apres": [
+    {
+     "conc": "9 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "9 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Cloreto de sódio 20%",
+   "apres": [
+    {
+     "conc": "200 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Clorpromazina",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Dexametasona",
+   "apres": [
+    {
+     "conc": "4 mg/mL",
+     "ml": 2.5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Dexmedetomidina",
+   "apres": [
+    {
+     "conc": "100 mcg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Diazepam",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Dipirona",
+   "apres": [
+    {
+     "conc": "500 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    },
+    {
+     "conc": "500 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Dobutamina",
+   "apres": [
+    {
+     "conc": "12,5 mg/mL",
+     "ml": 20,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Dopamina",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Efedrina",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Esmolol",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 10,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Etomidato",
+   "apres": [
+    {
+     "conc": "2 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Fenilefrina",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Fenitoína",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Fenobarbital",
+   "apres": [
+    {
+     "conc": "100 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Fentanila",
+   "apres": [
+    {
+     "conc": "50 mcg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    },
+    {
+     "conc": "50 mcg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Fitomenadiona (vitamina K)",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Flumazenil",
+   "apres": [
+    {
+     "conc": "0,1 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Furosemida",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Glicose 25%",
+   "apres": [
+    {
+     "conc": "250 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Glicose 50%",
+   "apres": [
+    {
+     "conc": "500 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Gluconato de cálcio 10%",
+   "apres": [
+    {
+     "conc": "100 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Haloperidol",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Heparina",
+   "apres": [
+    {
+     "conc": "5.000 UI/mL",
+     "ml": 5,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Hidralazina",
+   "apres": [
+    {
+     "conc": "20 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Hidrocortisona",
+   "apres": [
+    {
+     "conc": "100 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    },
+    {
+     "conc": "500 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Levobupivacaína",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 20,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Lidocaína 2% sem vasoconstritor",
+   "apres": [
+    {
+     "conc": "20 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "20 mg/mL",
+     "ml": 20,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Meperidina",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Metadona",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Metilprednisolona",
+   "apres": [
+    {
+     "conc": "500 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Metoclopramida",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Metoprolol",
+   "apres": [
+    {
+     "conc": "1 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Midazolam",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 3,
+     "forma": "ampola"
+    },
+    {
+     "conc": "5 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    },
+    {
+     "conc": "1 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Morfina",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    },
+    {
+     "conc": "0,2 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Naloxona",
+   "apres": [
+    {
+     "conc": "0,4 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Neostigmina",
+   "apres": [
+    {
+     "conc": "0,5 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Nitroglicerina",
+   "apres": [
+    {
+     "conc": "5 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "5 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Nitroprussiato de sódio",
+   "apres": [
+    {
+     "conc": "25 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Noradrenalina",
+   "apres": [
+    {
+     "conc": "2 mg/mL",
+     "ml": 4,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Omeprazol",
+   "apres": [
+    {
+     "conc": "40 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Ondansetrona",
+   "apres": [
+    {
+     "conc": "2 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    },
+    {
+     "conc": "2 mg/mL",
+     "ml": 4,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Pancurônio",
+   "apres": [
+    {
+     "conc": "2 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Prometazina",
+   "apres": [
+    {
+     "conc": "25 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Propofol",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 20,
+     "forma": "ampola"
+    },
+    {
+     "conc": "10 mg/mL",
+     "ml": 50,
+     "forma": "frasco-ampola"
+    },
+    {
+     "conc": "10 mg/mL",
+     "ml": 100,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Protamina",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Remifentanila",
+   "apres": [
+    {
+     "conc": "2 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    },
+    {
+     "conc": "5 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Rocurônio",
+   "apres": [
+    {
+     "conc": "10 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Ropivacaína",
+   "apres": [
+    {
+     "conc": "7,5 mg/mL",
+     "ml": 20,
+     "forma": "ampola"
+    },
+    {
+     "conc": "2 mg/mL",
+     "ml": 20,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Succinilcolina",
+   "apres": [
+    {
+     "conc": "100 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    },
+    {
+     "conc": "500 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Sufentanila",
+   "apres": [
+    {
+     "conc": "5 mcg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    },
+    {
+     "conc": "5 mcg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Sugamadex",
+   "apres": [
+    {
+     "conc": "100 mg/mL",
+     "ml": 2,
+     "forma": "frasco-ampola"
+    },
+    {
+     "conc": "100 mg/mL",
+     "ml": 5,
+     "forma": "frasco-ampola"
+    }
+   ]
+  },
+  {
+   "name": "Sulfato de magnésio 50%",
+   "apres": [
+    {
+     "conc": "500 mg/mL",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Tiopental",
+   "apres": [
+    {
+     "conc": "1 g",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Tramadol",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 1,
+     "forma": "ampola"
+    },
+    {
+     "conc": "50 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Vasopressina",
+   "apres": [
+    {
+     "conc": "20 UI/mL",
+     "ml": 1,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Vecurônio",
+   "apres": [
+    {
+     "conc": "10 mg",
+     "ml": null,
+     "forma": "pó liofilizado"
+    }
+   ]
+  },
+  {
+   "name": "Verapamil",
+   "apres": [
+    {
+     "conc": "2,5 mg/mL",
+     "ml": 2,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Ácido tranexâmico",
+   "apres": [
+    {
+     "conc": "50 mg/mL",
+     "ml": 5,
+     "forma": "ampola"
+    }
+   ]
+  },
+  {
+   "name": "Água para injetáveis",
+   "apres": [
+    {
+     "conc": "",
+     "ml": 5,
+     "forma": "ampola"
+    },
+    {
+     "conc": "",
+     "ml": 10,
+     "forma": "ampola"
+    }
+   ]
+  }
+ ]
+}
