@@ -44,7 +44,7 @@ export const BASE_DIMS = { // catálogo MAD.U
 export const ENGRAVING = { provisional: true, margin: 1.2, maxFontMm: 5, minFontMm: 2.2, maxLines: 2, lineGap: 1.12, sampleChars: 'Dipirona sódica 500 mg' };
 // Envio do pedido do assistente "Montar pela minha lista": planilha + WhatsApp.
 export const ASSISTANT = {
-  whatsapp: '',   // número da MAD.U só com dígitos e DDI (ex.: 5541999999999). Vazio: o WhatsApp abre para escolher o contato.
+  whatsapp: '5541995993468',   // número da MAD.U só com dígitos e DDI (ex.: 5541999999999). Vazio: o WhatsApp abre para escolher o contato.
   message: 'Olá, desejo o valor do orçamento desse MAD.U SET.',
 };
 // Regra de escolha das peças: ampola menor pode ir em furo maior (usa a peça maior, com menos peças). Confirmar com a MAD.U.
