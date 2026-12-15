@@ -104,6 +104,10 @@ const A = {
   colorscope: (el) => { const s = state.selection; const id = state.activeColor;
     state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
+    home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
+    if (has && el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar e voltar'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
+    el.dataset.arm = ''; viewer.clearAll(); viewer.baseN = null; $('#modbadge').innerHTML = '';
+    Object.assign(state, { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null }); commit(); },
   reset: async (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = '';
     state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
@@ -142,7 +146,7 @@ function render() {
   const prev = $('#prev'), next = $('#next'); prev.disabled = state.step === 1; next.hidden = state.step === 5;
   next.disabled = !canGo(state.step + 1); next.textContent = state.step === 4 ? 'Ver resumo' : 'Continuar';
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
-  $('#app').classList.toggle('has-base', !!state.base);
+  $('#app').classList.toggle('has-base', !!state.base); $('#homeTop').hidden = !state.base;
   if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   renderSelbar();
