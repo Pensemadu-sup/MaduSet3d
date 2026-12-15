@@ -1,0 +1,101 @@
+{
+ "items": [
+  {
+   "name": "Adrenalina",
+   "ml": 1,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Amiodarona",
+   "ml": 3,
+   "kind": "round",
+   "diameter": 12.75,
+   "estimated": true
+  },
+  {
+   "name": "Adenosina",
+   "ml": 2,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Atropina",
+   "ml": 1,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Sulfato de magnésio 50%",
+   "ml": 10,
+   "kind": "blister"
+  },
+  {
+   "name": "Bicarbonato de sódio 8,4%",
+   "ml": 10,
+   "kind": "blister"
+  },
+  {
+   "name": "Gluconato de cálcio 10%",
+   "ml": 10,
+   "kind": "blister"
+  },
+  {
+   "name": "Furosemida",
+   "ml": 2,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Metoprolol",
+   "ml": 5,
+   "kind": "round",
+   "diameter": 14.75,
+   "estimated": true
+  },
+  {
+   "name": "Lidocaína 2% sem vasoconstritor",
+   "ml": 20,
+   "kind": "round",
+   "diameter": 22.5,
+   "estimated": true
+  },
+  {
+   "name": "Dexametasona",
+   "ml": 2.5,
+   "kind": "round",
+   "diameter": 12.75,
+   "estimated": true
+  },
+  {
+   "name": "Prometazina",
+   "ml": 2,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Glicose 50%",
+   "ml": 10,
+   "kind": "blister"
+  },
+  {
+   "name": "Diazepam",
+   "ml": 2,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  },
+  {
+   "name": "Naloxona",
+   "ml": 1,
+   "kind": "round",
+   "diameter": 10.75,
+   "estimated": true
+  }
+ ]
+}
