@@ -2,7 +2,7 @@
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
 import { COLORS, ASSISTANT, BASE_DIMS } from './config.js';
 import { holeTypes, kindOf, planOrder } from './planner.js';
-import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola } from './ampolas.js';
+import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola, loadReferencia, estimateDiameter } from './ampolas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'madu-assist-draft/2';
@@ -15,7 +15,13 @@ function auto(l) {
   if (!hasAmpolas() || l.manual) return null;
   const a = lookupAmpola(l.name, l.ml); if (!a) return null;
   const hole = a.kind === 'round' ? holeTypes(cat).filter((t) => kindOf(t) === 'round').find((t) => parseInt(t) >= Math.ceil(a.diameter - 1e-6)) || '' : '';
-  return { kind: a.kind, size: hole };
+return { kind: a.kind, size: hole, estimated: a.estimated };
+}
+/* Sugestão pelo volume (padrão ISO) para quem escolheu "Redonda": some quando já há diâmetro escolhido. */
+function sug(l, rounds) {
+  const e = estimateDiameter(l.ml); if (!e || l.size) return '';
+  const hole = rounds.find((t) => parseInt(t) >= Math.ceil(e.diameter - 1e-6)); if (!hole) return '';
+  return `<p class="help">Ampola de ${e.ml} ml costuma ter cerca de ${String(e.diameter).replace('.', ',')} mm (estimativa, a MAD.U confirma). <button type="button" class="lnk" data-a="size" data-v="${hole}">Usar ${parseInt(hole)} mm</button></p>`;
 }
 const typeOf = (l) => { const a = auto(l), k = a ? a.kind : l.kind, s = a ? a.size : l.size; return k === 'round' ? s : k === 'square' ? '22×22 mm' : k === 'blister' ? 'Blister' : ''; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ lines, cust })); } catch { /* sem storage */ } };
@@ -27,7 +33,7 @@ export async function initAssistant(o) {
   cat = o.catalog; loadPlan = o.loadPlan; dlg = document.getElementById('assist'); restoreDraft();
   o.button?.addEventListener('click', open);
   dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange);
-  await Promise.all([loadAmpolas(), loadMedicamentos()]);
+await Promise.all([loadAmpolas(), loadMedicamentos(), loadReferencia()]);
 }
 function open() { view = 'list'; render(); if (!dlg.open) dlg.showModal(); }
 
@@ -35,11 +41,11 @@ function open() { view = 'list'; render(); if (!dlg.open) dlg.showModal(); }
 function midHtml(l) {
   const er = errors[l.id] || {}, a = auto(l), rounds = holeTypes(cat).filter((t) => kindOf(t) === 'round');
   const qty = `<div class="f f-qty"><span>Quantas ampolas guardar?</span><div class="step"><button type="button" data-a="dec" aria-label="Diminuir">−</button><input data-f="qty" type="number" inputmode="numeric" min="1" value="${esc(l.qty)}" ${er.qty ? 'aria-invalid="true"' : ''}><button type="button" data-a="inc" aria-label="Aumentar">+</button></div>${er.qty ? '<em class="err">Mínimo 1.</em>' : ''}</div>`;
-  if (a) return `<div class="f"><p class="auto"><b>✓ Tamanho identificado</b> na tabela da MAD.U. Você não precisa medir nada.</p><button type="button" class="lnk" data-a="manual">Escolher o tipo manualmente</button></div>${qty}`;
+  if (a) return `<div class="f">${a.estimated ? '<p class="auto"><b>Tamanho estimado</b> pelo padrão das ampolas. A MAD.U confirma com você antes de produzir.</p>' : '<p class="auto"><b>✓ Tamanho identificado</b> na tabela da MAD.U. Você não precisa medir nada.</p>'}<button type="button" class="lnk" data-a="manual">Escolher o tipo manualmente</button></div>${qty}`;
   const seg = [['round', 'Redonda'], ['square', 'Quadrada'], ['blister', 'Blister'], ['unknown', 'Não sei']].map(([k, t]) => `<button type="button" class="sg ${l.kind === k ? 'on' : ''}" data-a="kind" data-v="${k}" aria-pressed="${l.kind === k}">${t}</button>`).join('');
   const miss = hasAmpolas() && l.name.trim() && !l.manual ? '<p class="help">Não achamos esse medicamento e volume na nossa tabela. Escolha o tipo abaixo ou "Não sei" e a MAD.U confirma.</p>' : '';
   const sub = l.kind === 'round'
-    ? `<div class="f"><span>Diâmetro externo da ampola</span><div class="chips2" role="group" aria-label="Diâmetro">${rounds.map((t) => `<button type="button" class="ch ${l.size === t ? 'on' : ''}" data-a="size" data-v="${t}">${parseInt(t)}<small>mm</small></button>`).join('')}</div>${er.size ? '<em class="err">Escolha o diâmetro.</em>' : '<em class="help">Meça o corpo da ampola. Na dúvida, escolha "Não sei".</em>'}</div>`
+    ? `<div class="f"><span>Diâmetro externo da ampola</span>${sug(l, rounds)}<div class="chips2" role="group" aria-label="Diâmetro">${rounds.map((t) => `<button type="button" class="ch ${l.size === t ? 'on' : ''}" data-a="size" data-v="${t}">${parseInt(t)}<small>mm</small></button>`).join('')}</div>${er.size ? '<em class="err">Escolha o diâmetro.</em>' : '<em class="help">Meça o corpo da ampola. Na dúvida, escolha "Não sei".</em>'}</div>`
     : l.kind === 'square' ? '<p class="help">Furo quadrado de 22 × 22 mm.</p>' : l.kind === 'blister' ? '<p class="help">Cartela blister.</p>'
     : l.kind === 'unknown' ? '<p class="help">Sem problema: a MAD.U confirma o tipo com você. Este item fica fora do cálculo por enquanto.</p>' : '';
   return `<div class="f"><span>Tipo de ampola</span>${miss}<div class="seg" role="group" aria-label="Tipo de ampola">${seg}</div>${er.kind ? '<em class="err">Escolha o tipo (ou "Não sei").</em>' : ''}</div>${sub}${qty}`;
