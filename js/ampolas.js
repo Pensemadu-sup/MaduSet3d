@@ -10,7 +10,7 @@ export async function loadAmpolas(root = 'data') {
   try {
     const r = await fetch(`${root}/ampolas.json`); if (!r.ok) return;
     const j = await r.json();
-    rows = (j.items || j).map((x) => ({ name: x.name, key: norm(x.name), ml: num(x.ml), diameter: num(x.diameter), kind: x.kind || 'round' })).filter((x) => x.key && x.diameter);
+    rows = (j.items || j).map((x) => ({ name: x.name, key: norm(x.name), ml: num(x.ml), diameter: num(x.diameter), kind: x.kind || 'round', estimated: !!x.estimated })).filter((x) => x.key && (x.diameter || x.kind !== 'round'));
   } catch { rows = []; }
 }
 export const hasAmpolas = () => rows.length > 0;
@@ -21,8 +21,8 @@ export function lookupAmpola(name, ml) {
   const k = norm(name); if (!k) return null;
   const same = rows.filter((r) => r.key === k); if (!same.length) return null;
   const v = num(ml);
-  if (v !== null) { const hit = same.find((r) => r.ml === v); return hit ? { kind: hit.kind, diameter: hit.diameter } : null; }
-  return new Set(same.map((r) => `${r.kind}:${r.diameter}`)).size === 1 ? { kind: same[0].kind, diameter: same[0].diameter } : null;
+  if (v !== null) { const hit = same.find((r) => r.ml === v); return hit ? { kind: hit.kind, diameter: hit.diameter, estimated: hit.estimated } : null; }
+  return new Set(same.map((r) => `${r.kind}:${r.diameter}`)).size === 1 ? { kind: same[0].kind, diameter: same[0].diameter, estimated: same[0].estimated } : null;
 }
 
 /* ---- Lista de apoio: medicamentos e apresentações (data/medicamentos.json). Só sugere nome, volume e concentração. ---- */
@@ -43,4 +43,17 @@ export function medConc(name, ml) {
   const m = meds.find((x) => x.key === norm(name)), v = num(ml); if (!m || v === null) return '';
   const hit = m.apres.filter((a) => num(a.ml) === v && a.conc);
   return new Set(hit.map((a) => a.conc)).size === 1 ? hit[0].conc : '';
+}
+/* ---- Estimativa pelo volume (padrão ISO 9187-1): data/ampolas_referencia.csv. Só sugere; nunca decide sozinho. ---- */
+let ref = [];
+export async function loadReferencia(root = 'data') {
+  try {
+    const r = await fetch(`${root}/ampolas_referencia.csv`); if (!r.ok) return;
+    ref = (await r.text()).replace(/^\uFEFF/, '').split(/\r?\n/).slice(1).map((l) => l.split(';')).map((c) => ({ ml: num(c[0]), diameter: num(c[2]) })).filter((x) => x.ml && x.diameter).sort((a, b) => a.ml - b.ml);
+  } catch { ref = []; }
+}
+/** Menor ampola padrão que comporta o volume: {ml, diameter} ou null. */
+export function estimateDiameter(ml) {
+  const v = num(ml); if (v === null || v <= 0) return null;
+  const hit = ref.find((x) => x.ml >= v); return hit ? { ml: hit.ml, diameter: hit.diameter } : null;
 }
