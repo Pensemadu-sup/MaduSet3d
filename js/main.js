@@ -8,7 +8,7 @@ import { initAssistant, sendConfig } from './form.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
-const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null };
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null };
 let catalog, viewer;
 const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 
@@ -48,13 +48,14 @@ async function applyBase(n) {
   commit();
 }
 /** Carrega no configurador um set calculado pelo assistente ({base, modules}). */
-async function loadPlan(set) {
+async function loadPlan(set, plan) {
+  state.plan = plan && plan.sets.length > 1 ? plan : null;   // vários sets no pedido: barra para alternar entre eles
   state.initialBase = set.base;
   state.modules = set.modules.map((m) => ({ frac: null, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] }));
   state.selection = { mod: 0, slot: null };
   await applyBase(set.base); go(2, true);
 }
-const chooseBase = async (n) => { state.initialBase = n; await applyBase(n); };
+const chooseBase = async (n) => { state.plan = null; state.initialBase = n; await applyBase(n); };
 async function expandTo(nb) { const from = state.base; await applyBase(nb); toast(`Estrutura ampliada: ${from} → ${nb} módulos.`, 'ok'); pulse(); }
 function pulse() { const b = $('#modbadge'); b.classList.add('grew'); setTimeout(() => b.classList.remove('grew'), 1600); }
 async function shrink() {
@@ -104,10 +105,12 @@ const A = {
   colorscope: (el) => { const s = state.selection; const id = state.activeColor;
     state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
-    home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
+    plan: async (el) => { const p = state.plan, i = +el.dataset.i; if (!p || i === p.idx) return;
+    p.sets[p.idx] = { base: state.base, modules: state.modules }; p.idx = i; await loadPlan(p.sets[i], p); },
+  home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
     if (has && el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar e voltar'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = ''; viewer.clearAll(); viewer.baseN = null; $('#modbadge').innerHTML = '';
-    Object.assign(state, { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null }); commit(); },
+    Object.assign(state, { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null }); commit(); },
   reset: async (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = '';
     state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
@@ -147,6 +150,8 @@ function render() {
   next.disabled = !canGo(state.step + 1); next.textContent = state.step === 4 ? 'Ver resumo' : 'Continuar';
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   $('#app').classList.toggle('has-base', !!state.base); $('#homeTop').hidden = !state.base;
+  const sb = $('#setbar'), pl = state.plan; sb.hidden = !(pl && state.base);
+  if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('');
   if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   renderSelbar();
