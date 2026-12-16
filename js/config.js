@@ -31,11 +31,11 @@ export const COLORS = [
 ];
 export const BASE_COLOR = '#F3F1ED';   // bases brancas, como nas fotos de produto (GLB traz cinza escuro)
 // Só existem estes tamanhos de base. A expansão automática pula para o próximo (4 → 6, nunca 5).
-export const BASES = [2, 3, 4, 6, 8, 10, 12];
+export const BASES = [1, 2, 3, 4, 6, 8, 10, 12];
 export const AVAILABLE_BASES = BASES;
-export const PROVISIONAL_BASES = [6]; // 6 módulos: GLB não enviado; montado com 2 placas originais de 3 módulos
+export const PROVISIONAL_BASES = [1, 6]; // 6 módulos: GLB não enviado; montado com 2 placas originais de 3 módulos
 export const BASE_DIMS = { // catálogo MAD.U
-  2: { catalog: '14,5 × 19,3 cm' }, 3: { catalog: '22 × 19,3 cm' }, 4: { catalog: '29 × 19,3 cm' },
+  1: { catalog: '7,2 × 19,3 cm', note: 'montagem provisória' }, 2: { catalog: '14,5 × 19,3 cm' }, 3: { catalog: '22 × 19,3 cm' }, 4: { catalog: '29 × 19,3 cm' },
   6: { catalog: '22 × 39 cm', note: 'montagem provisória' },
   8: { catalog: '29 × 39 cm' }, 10: { catalog: '36 × 39 cm' }, 12: { catalog: '44 × 39 cm' },
 };
