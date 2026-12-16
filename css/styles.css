@@ -232,3 +232,7 @@ svg{display:block} .card em svg,.why svg,.note svg,.pri svg{width:14px;height:14
   .start{flex-direction:row} .empty b{font-size:18px} .startbtn{min-height:60px;padding:10px 14px}
   .top{min-height:48px;padding-block:6px}
 }
+.setbar button.join{border:1.5px solid #1E1B1F;margin-left:4px} .setbar button.join:hover{background:#1E1B1F;color:#fff}
+.joinpanel{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);width:min(360px,calc(100% - 32px));max-height:min(50vh,360px);overflow:auto;display:grid;gap:6px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);padding:12px;border-radius:18px;box-shadow:var(--shadow);z-index:3;color:#1E1B1F;font-size:13px} .joinpanel[hidden]{display:none}
+.joinpanel p{margin:0 0 2px;font-weight:600}
+.joinpanel button{display:block;text-align:left;padding:8px 12px;border-radius:12px;background:#f1ecf7;min-height:44px} .joinpanel button:hover{background:#e3dcf2} .joinpanel button small{display:block;opacity:.7;font-size:12px}
