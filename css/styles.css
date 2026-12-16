@@ -39,6 +39,10 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .setbar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:flex;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);padding:4px;border-radius:999px;box-shadow:var(--shadow);z-index:2} .setbar[hidden]{display:none}
 .setbar button{padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;color:#1E1B1F;min-height:44px;line-height:1.15} .setbar button small{display:block;font-weight:400;font-size:11px;opacity:.7}
 .setbar button:hover{background:#e9e4ef} .setbar button.on{background:#1E1B1F;color:#fff}
+.setbar button.join{border:1.5px solid #1E1B1F;margin-left:4px} .setbar button.join:hover{background:#1E1B1F;color:#fff}
+.joinpanel{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);width:min(360px,calc(100% - 32px));display:grid;gap:6px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);padding:12px;border-radius:18px;box-shadow:var(--shadow);z-index:3;color:#1E1B1F;font-size:13px} .joinpanel[hidden]{display:none}
+.joinpanel p{margin:0 0 2px;font-weight:600} .joinpanel p:only-child{font-weight:400}
+.joinpanel button{display:block;text-align:left;padding:8px 12px;border-radius:12px;background:#f1ecf7;min-height:44px} .joinpanel button:hover{background:#e3dcf2} .joinpanel button small{display:block;opacity:.7;font-size:12px}
 .setbar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:flex;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);padding:4px;border-radius:999px;box-shadow:var(--shadow);z-index:2} .setbar[hidden]{display:none}
 .setbar button{padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;color:#1E1B1F;min-height:44px;line-height:1.15} .setbar button small{display:block;font-weight:400;font-size:11px;opacity:.7}
 .setbar button:hover{background:#e9e4ef} .setbar button.on{background:#1E1B1F;color:#fff}
