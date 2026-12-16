@@ -208,6 +208,9 @@ async function boot() {
   $('#next').onclick = () => go(state.step + 1);
   document.querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => viewer.setView(b.dataset.view)));
   $('#resetTop').onclick = (e) => A.reset(e.currentTarget);
+  try { if (location.hash === '#equipe') localStorage.setItem('madu-equipe', '1'); else if (location.hash === '#cliente') localStorage.removeItem('madu-equipe'); } catch { /* sem storage */ }
+  let equipe = false; try { equipe = localStorage.getItem('madu-equipe') === '1'; } catch { /* sem storage */ }
+  $('#teamLink').hidden = !equipe; $('#teamLink').onclick = () => { location.href = 'orcamento.html'; };   // só a equipe vê este botão
   render(); $('#app').classList.remove('boot');
 }
 boot();
