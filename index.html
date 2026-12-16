@@ -30,6 +30,10 @@
       </div>
       <div id="modbadge" class="modbadge" aria-live="polite"></div>
      <div id="setbar" class="setbar" role="group" aria-label="Sets do pedido" hidden></div>
+      .setbar button.join{border:1.5px solid #1E1B1F;margin-left:4px} .setbar button.join:hover{background:#1E1B1F;color:#fff}
+.joinpanel{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);width:min(360px,calc(100% - 32px));display:grid;gap:6px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);padding:12px;border-radius:18px;box-shadow:var(--shadow);z-index:3;color:#1E1B1F;font-size:13px} .joinpanel[hidden]{display:none}
+.joinpanel p{margin:0 0 2px;font-weight:600} .joinpanel p:only-child{font-weight:400}
+.joinpanel button{display:block;text-align:left;padding:8px 12px;border-radius:12px;background:#f1ecf7;min-height:44px} .joinpanel button:hover{background:#e3dcf2} .joinpanel button small{display:block;opacity:.7;font-size:12px}
       <div id="selbar" class="selbar" role="toolbar" aria-label="Peça selecionada" hidden></div>
       <p class="hint">Arraste para girar · role ou pince para o zoom · clique numa peça para selecionar</p>
       <div class="loader" aria-hidden="true"><i></i></div>
