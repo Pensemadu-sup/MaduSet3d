@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orçamento MAD.U SET</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --orange:#F39227; --lilac:#7B75B1; --lilac-d:#5f5a96;
+  --bg:#E9DED8; --surface:#F7F1ED; --surface-2:#EFE5DF; --text:#1E1B1F; --muted:#6c6269; --line:#d8cbc3;
+  --ok:#1c7a46; --warn:#8a5a00; --warn-bg:#fff2d6; --shadow:0 10px 30px rgba(40,25,10,.12);
+  --font:'Poppins',system-ui,-apple-system,'Segoe UI',sans-serif; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#17141a; --surface:#221e26; --surface-2:#2b2630; --text:#f3ece8; --muted:#a79da4; --line:#3a3340;
+  --ok:#5fd08e; --warn:#f0c36a; --warn-bg:#3a2f14; --shadow:0 10px 30px rgba(0,0,0,.4); color-scheme:dark;}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;line-height:1.5}
+button,input{font:inherit;color:inherit} button{cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--lilac);outline-offset:2px;border-radius:10px}
+
+.top{display:flex;align-items:center;gap:14px;padding:14px clamp(16px,3vw,32px)}
+.logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:22px;letter-spacing:-.04em}
+.pill{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--text);border-radius:999px;padding:1px 10px 1px 6px;font-size:13px;font-weight:700;letter-spacing:0}
+.pill i{width:14px;height:14px;border-radius:50%;background:var(--lilac)}
+.tag{margin-left:auto;color:var(--muted);font-size:14px}
+
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:28px;align-items:start;max-width:1080px;margin:0 auto;padding:8px clamp(16px,3vw,32px) 56px}
+h1{font-size:clamp(26px,4vw,36px);letter-spacing:-.03em;line-height:1.15;margin:12px 0 6px}
+.lead{margin:0 0 20px;color:var(--muted);max-width:56ch}
+
+.drop{display:grid;gap:2px;justify-items:start;padding:22px 24px;border:2px dashed var(--line);border-radius:20px;background:var(--surface);cursor:pointer;transition:border-color .15s,background .15s}
+.drop strong{font-size:17px} .drop span{color:var(--muted);font-size:14px}
+.drop:hover,.drop.over{border-color:var(--orange);background:var(--surface-2)}
+.drop:focus-visible{outline:3px solid var(--lilac);outline-offset:2px}
+.msg{min-height:24px;margin:10px 2px;font-size:14px;color:var(--muted)} .msg.err{color:#b3261e} @media (prefers-color-scheme:dark){.msg.err{color:#ff9b93}}
+
+.results{display:grid;gap:26px;margin-top:6px}
+/* o orçamento tem forma de recibo: itens com linha pontilhada até o valor */
+.quote{position:relative;background:var(--surface);border-radius:18px 18px 0 0;padding:24px 26px 34px;box-shadow:var(--shadow)}
+.quote::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+  background:linear-gradient(-45deg,transparent 6px,var(--surface) 0) 0 0/14px 10px,linear-gradient(45deg,transparent 6px,var(--surface) 0) 0 0/14px 10px;
+  background-repeat:repeat-x}
+.q-head{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:14px}
+.q-head h2{margin:0;font-size:17px;letter-spacing:-.01em;overflow-wrap:anywhere} .q-head small{color:var(--muted)}
+.meta{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:0 0 16px;font-size:14px} .meta dt{color:var(--muted)} .meta dd{margin:0;overflow-wrap:anywhere}
+.items{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.item{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:8px}
+.item .d b{font-weight:600} .item .d small{display:block;color:var(--muted);font-size:13px}
+.item .dots{border-bottom:2px dotted var(--line);transform:translateY(-4px)}
+.item .v,.total b{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.total{display:flex;justify-content:space-between;align-items:baseline;margin-top:18px;padding-top:14px;border-top:2px solid var(--text)}
+.total span{font-weight:600;font-size:18px} .total b{font-size:clamp(28px,5vw,38px);letter-spacing:-.03em;font-weight:700}
+.warns{margin:16px 0 0;padding:12px 14px 12px 32px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:13.5px}
+.warns li+li{margin-top:4px}
+.pecas{margin-top:16px;font-size:13.5px} .pecas summary{cursor:pointer;color:var(--lilac-d);font-weight:500} @media (prefers-color-scheme:dark){.pecas summary{color:#b9b4e6}}
+.tw{overflow-x:auto;margin-top:8px} table{border-collapse:collapse;width:100%;min-width:480px} th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top} th{color:var(--muted);font-weight:500}
+.q-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.btn{padding:9px 16px;min-height:44px;border-radius:999px;border:1.5px solid var(--line);font-weight:500;font-size:14px;background:transparent}
+.btn:hover{border-color:var(--text)} .btn.pri{background:var(--orange);border-color:var(--orange);color:#1E1B1F;font-weight:600} .btn.pri:hover{background:var(--lilac);border-color:var(--lilac);color:#fff}
+
+.prices{position:sticky;top:16px;background:var(--surface);border-radius:18px;padding:20px 20px 18px;box-shadow:var(--shadow)}
+.prices h2{margin:0 0 12px;font-size:16px}
+.prices label{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.prices label small{display:block;color:var(--muted);font-size:12px}
+.money{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.money input{width:84px;padding:8px 10px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);text-align:right;font-variant-numeric:tabular-nums}
+.prices p{margin:12px 0 0;color:var(--muted);font-size:12.5px}
+
+@media (max-width:860px){.wrap{grid-template-columns:1fr}.prices{position:static}}
+@media print{
+  body{background:#fff;color:#000} .top,.drop,.msg,.prices,.q-actions,.pecas{display:none!important}
+  .wrap{display:block;padding:0} .quote{box-shadow:none;background:#fff;border:1px solid #999;border-radius:0} .quote::after{display:none}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="logo">MAD.U <span class="pill"><i></i>SET</span></span>
+  <span class="tag">Orçamento</span>
+</header>
+
+<main class="wrap">
+  <section aria-labelledby="t">
+    <h1 id="t">Calcular orçamento</h1>
+    <p class="lead">Escolha a planilha que o cliente baixou ao pedir o orçamento. O valor aparece na hora, com a conta detalhada.</p>
+
+    <label class="drop" id="drop" tabindex="0" role="button">
+      <input type="file" id="file" accept=".xlsx,.xls" multiple hidden>
+      <strong>Escolher a planilha do cliente</strong>
+      <span>ou arraste o arquivo (.xlsx) para cá</span>
+    </label>
+    <p class="msg" id="msg" role="status" aria-live="polite"></p>
+    <div class="results" id="results"></div>
+  </section>
+
+  <aside class="prices" aria-labelledby="pt">
+    <h2 id="pt">Tabela de preços</h2>
+    <div id="priceForm"></div>
+    <p>Valores por unidade, em reais. Ao mudar um valor, os orçamentos que estão na tela são recalculados.</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+/*CORE-START*/
+// Preços padrão (R$). Para mudar para sempre, troque os números aqui.
+const PRECOS_PADRAO = { modulo: 25, '1/2': 20, '1/3': 15, '1/5': 10, '1/6': 5 };
+const FRACOES = ['1/2', '1/3', '1/5', '1/6'];
+
+const norm = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const cel = (v) => String(v ?? '').trim();
+
+/**
+ * Lê as linhas das abas "Resumo" e "Montagem" (listas de linhas) e devolve o que precisa para o cálculo.
+ * Serve para os dois modelos de planilha: o do configurador 3D e o do assistente "Preencher minha lista".
+ */
+function lerPedido(resumo, montagem) {
+  if (!montagem || !montagem.length) throw new Error('Não achei a aba "Montagem" nesta planilha. Ela veio do botão de orçamento do configurador?');
+  const head = montagem[0].map(norm);
+  const col = (n) => head.indexOf(n);
+  const iFr = col('fracao'), iMod = col('modulo'), iTipo = col('open set'), iGrav = col('gravacao'), iCor = col('cor'), iSet = col('set'), iKit = col('kit');
+  if (iFr < 0) throw new Error('A aba "Montagem" não tem a coluna "Fração". A planilha pode ter sido alterada.');
+
+  const pecas = montagem.slice(1).filter((r) => cel(r[iFr])).map((r) => ({
+    fracao: cel(r[iFr]).replace(/\s+/g, ''), modulo: cel(r[iMod]), tipo: cel(r[iTipo]), cor: cel(r[iCor]), gravacao: cel(r[iGrav]),
+    kit: iKit >= 0 ? cel(r[iKit]) : '', set: iSet >= 0 ? cel(r[iSet]) : '',
+  }));
+
+  const rs = resumo || [];
+  const achar = (rot) => { const r = rs.find((x) => norm(x[0]) === rot); return r ? r[1] : ''; };
+  const avisos = [];
+
+  // Módulos cobrados: os da base escolhida (inclusive os que ficaram vazios).
+  let modulos = null, descModulos = '';
+  const sets = rs.map((r) => /set de (\d+) m/i.exec(cel(r[1]))).filter(Boolean).map((m) => +m[1]);   // modelo do assistente
+  if (sets.length) { modulos = sets.reduce((a, b) => a + b, 0); descModulos = sets.length === 1 ? `1 set de ${sets[0]} módulos` : `${sets.length} sets: ${sets.join(' + ')} módulos`; }
+  else {
+    const m = /(\d+)\s*m[oó]dulos/i.exec(cel(achar('base')));                                          // modelo do configurador
+    if (m) { modulos = +m[1]; descModulos = `base de ${modulos} módulos`; }
+  }
+  if (modulos === null) {
+    modulos = new Set(pecas.map((p) => p.set + '|' + p.modulo)).size;
+    descModulos = 'módulos com peças';
+    avisos.push('Não encontrei a base no Resumo. Contei só os módulos que têm peças; confira se não há módulo vazio.');
+  }
+
+  const contagem = {}; const desconhecidas = {};
+  pecas.forEach((p) => { if (FRACOES.includes(p.fracao)) contagem[p.fracao] = (contagem[p.fracao] || 0) + 1; else desconhecidas[p.fracao] = (desconhecidas[p.fracao] || 0) + 1; });
+  Object.entries(desconhecidas).forEach(([f, n]) => avisos.push(`${n} peça(s) com fração "${f}" não têm preço na tabela e ficaram fora do cálculo.`));
+  const declaradas = Number(achar('open sets'));
+  if (declaradas && declaradas !== pecas.length) avisos.push(`O Resumo diz ${declaradas} Open Sets, mas a aba Montagem lista ${pecas.length}. Confira a planilha.`);
+  if (!pecas.length) avisos.push('A aba Montagem não tem nenhuma peça.');
+
+  return {
+    modulos, descModulos, contagem, pecas, avisos,
+    data: cel(achar('data')), cliente: cel(achar('nome')), instituicao: cel(achar('instituicao')),
+  };
+}
+
+/** Aplica a tabela de preços: devolve as linhas do orçamento e o total. */
+function calcular(p, preco) {
+  const linhas = [{ rotulo: 'Módulos', detalhe: p.descModulos, qtd: p.modulos, un: preco.modulo }];
+  FRACOES.forEach((f) => { if (p.contagem[f]) linhas.push({ rotulo: `Open Set ${f}`, detalhe: '', qtd: p.contagem[f], un: preco[f] }); });
+  linhas.forEach((l) => { l.valor = l.qtd * l.un; });
+  return { linhas, total: linhas.reduce((t, l) => t + l.valor, 0) };
+}
+/*CORE-END*/
+
+/* ---------------- tela ---------------- */
+const $ = (s) => document.querySelector(s);
+const BRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KEY = 'madu-precos/1';
+let preco = { ...PRECOS_PADRAO };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s) Object.keys(PRECOS_PADRAO).forEach((k) => { if (Number.isFinite(+s[k]) && +s[k] >= 0) preco[k] = +s[k]; }); } catch { /* sem storage */ }
+let abertos = [];   // {arquivo, pedido}
+
+function desenharPrecos() {
+  const rot = { modulo: ['Cada módulo', 'da base do set'], '1/2': ['Open Set 1/2', ''], '1/3': ['Open Set 1/3', ''], '1/5': ['Open Set 1/5', ''], '1/6': ['Open Set 1/6', ''] };
+  $('#priceForm').innerHTML = Object.keys(PRECOS_PADRAO).map((k) => `<label for="p-${k.replace('/', '-')}"><span>${rot[k][0]}${rot[k][1] ? `<small>${rot[k][1]}</small>` : ''}</span><span class="money">R$<input id="p-${k.replace('/', '-')}" data-k="${k}" type="number" min="0" step="0.5" inputmode="decimal" value="${preco[k]}"></span></label>`).join('');
+}
+$('#priceForm').addEventListener('input', (e) => {
+  const k = e.target.dataset?.k; if (!k) return;
+  const v = parseFloat(String(e.target.value).replace(',', '.')); if (!Number.isFinite(v) || v < 0) return;
+  preco[k] = v; try { localStorage.setItem(KEY, JSON.stringify(preco)); } catch { /* sem storage */ }
+  desenharResultados();
+});
+
+function desenharResultados() {
+  $('#results').innerHTML = abertos.map((a, i) => {
+    const p = a.pedido, c = calcular(p, preco);
+    const meta = [['Cliente', p.cliente], ['Instituição', p.instituicao], ['Data do pedido', p.data]].filter(([, v]) => v);
+    const itens = c.linhas.map((l) => `<li class="item"><span class="d"><b>${esc(l.rotulo)}</b><small>${l.detalhe ? esc(l.detalhe) + ' · ' : ''}${l.qtd} × ${BRL.format(l.un)}</small></span><span class="dots"></span><span class="v">${BRL.format(l.valor)}</span></li>`).join('');
+    const linhasPecas = p.pecas.map((x) => `<tr><td>${esc(x.set ? `${x.set} · ` : '')}${esc(x.modulo)}</td><td>${esc(x.tipo)}</td><td>${esc(x.fracao)}</td><td>${esc(x.cor)}</td><td>${esc(x.gravacao)}</td></tr>`).join('');
+    return `<article class="quote" data-i="${i}"><div class="q-head"><h2>${esc(a.arquivo)}</h2><small>${p.pecas.length} Open Sets · ${esc(p.descModulos)}</small></div>
+      ${meta.length ? `<dl class="meta">${meta.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl>` : ''}
+      <ul class="items">${itens}</ul>
+      <div class="total"><span>Total</span><b>${BRL.format(c.total)}</b></div>
+      ${p.avisos.length ? `<ul class="warns">${p.avisos.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+      <details class="pecas"><summary>Ver as peças da planilha</summary><div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Fração</th><th>Cor</th><th>Gravação</th></tr></thead><tbody>${linhasPecas}</tbody></table></div></details>
+      <div class="q-actions"><button class="btn pri" type="button" data-a="copy">Copiar orçamento</button><button class="btn" type="button" data-a="print">Imprimir</button><button class="btn" type="button" data-a="rm">Remover</button></div></article>`;
+  }).join('');
+}
+
+function textoOrcamento(a) {
+  const p = a.pedido, c = calcular(p, preco);
+  return ['Orçamento MAD.U SET', p.cliente ? `Cliente: ${p.cliente}` : null, p.instituicao ? `Instituição: ${p.instituicao}` : null, '',
+    ...c.linhas.map((l) => `${l.rotulo}${l.detalhe ? ` (${l.detalhe})` : ''}: ${l.qtd} × ${BRL.format(l.un)} = ${BRL.format(l.valor)}`), '', `Total: ${BRL.format(c.total)}`].filter((x) => x !== null).join('\n');
+}
+
+$('#results').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-a]'); if (!b) return; const i = +b.closest('.quote').dataset.i, a = abertos[i];
+  if (b.dataset.a === 'rm') { abertos.splice(i, 1); desenharResultados(); }
+  else if (b.dataset.a === 'print') { document.querySelectorAll('.quote').forEach((q, j) => { q.style.display = j === i ? '' : 'none'; }); window.print(); document.querySelectorAll('.quote').forEach((q) => { q.style.display = ''; }); }
+  else if (b.dataset.a === 'copy') {
+    try { await navigator.clipboard.writeText(textoOrcamento(a)); const t = b.textContent; b.textContent = 'Copiado'; setTimeout(() => { b.textContent = t; }, 1600); }
+    catch { msg('Não consegui copiar automaticamente. Selecione o valor na tela e copie com Ctrl+C.', true); }
+  }
+});
+
+const msg = (t, err) => { const m = $('#msg'); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); };
+
+async function ler(file) {
+  if (!window.XLSX) throw new Error('Não consegui carregar o leitor de planilhas. Verifique a internet e atualize a página.');
+  if (!/\.xlsx?$/i.test(file.name)) throw new Error(`"${file.name}" não é uma planilha do Excel (.xlsx).`);
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const aba = (n) => { const nome = wb.SheetNames.find((x) => norm(x) === n); return nome ? XLSX.utils.sheet_to_json(wb.Sheets[nome], { header: 1, defval: '' }) : null; };
+  return lerPedido(aba('resumo'), aba('montagem'));
+}
+async function receber(files) {
+  msg(''); let ok = 0;
+  for (const f of files) {
+    try { abertos.unshift({ arquivo: f.name, pedido: await ler(f) }); ok++; }
+    catch (err) { msg(err.message || String(err), true); }
+  }
+  if (ok) { msg(ok === 1 ? 'Planilha lida.' : `${ok} planilhas lidas.`); desenharResultados(); $('#results').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+}
+$('#file').addEventListener('change', (e) => { receber([...e.target.files]); e.target.value = ''; });
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', (e) => receber([...e.dataTransfer.files]));
+drop.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#file').click(); } });
+
+desenharPrecos();
+</script>
+</body>
+</html>
