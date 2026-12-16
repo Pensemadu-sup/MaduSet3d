@@ -1,7 +1,7 @@
 // Assistente "Montar pela minha lista": o cliente informa medicamentos e quantidades; o planner calcula Open Sets,
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
 import { COLORS, ASSISTANT, BASE_DIMS, DIVIDIR } from './config.js';
-import { holeTypes, kindOf, planOrder } from './planner.js';
+import { holeTypes, kindOf, planOrder, splitBases } from './planner.js';
 import { loadCores, classOf, recommendedColor } from './cores.js';
 import { dimsLabel } from './juntar.js';
 import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola, loadReferencia, estimateDiameter } from './ampolas.js';
@@ -94,7 +94,7 @@ function updateLive() {
 /* ---------------- resultado ---------------- */
 /* Se algum kit é grande (8 módulos ou mais), o cliente pode dividir em sets menores (4 ou 2 módulos). */
 function splitHtml(r) {
-  const mc = Math.max(0, ...r.kits.map((k) => k.moduleCount)); if (mc < DIVIDIR.aPartirDe) return '';
+  if (Math.max(0, ...r.kits.map((k) => Math.max(0, ...splitBases(k.moduleCount)))) < DIVIDIR.aPartirDe) return '';
   const opt = (v, t) => `<button type="button" class="sg ${splitSize === v ? 'on' : ''}" data-a="split" data-v="${v}" aria-pressed="${splitSize === v}">${t}</button>`;
   return `<div class="f"><span>Como dividir os módulos?</span><div class="seg" role="group" aria-label="Divisão em sets">${opt(0, 'Um set só')}${DIVIDIR.tamanhos.map((n) => opt(n, `Sets de ${n} módulos`)).join('')}</div><em class="help">Sets menores são mais leves e fáceis de levar. O total de módulos é o mesmo.</em></div>`;
 }
