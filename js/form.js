@@ -217,7 +217,7 @@ async function onClick(e) {
     result = compute(); if (!result.totals.pieces) { errors = {}; render(); dlg.querySelector('#as-live').innerHTML = '<span class="err">Nenhum item pôde ser calculado ainda. Informe o tipo de ampola dos medicamentos.</span>'; return; }
     view = 'result'; render(); dlg.querySelector('.as-scroll').scrollTop = 0; loadXlsx().catch(() => {}); }
   else if (a === 'back') { view = 'list'; render(); }
-  else if (a === 'view3d') { const set = result.kits[+b.dataset.k].sets[+b.dataset.s]; dlg.close(); await loadPlan(set); }
+  else if (a === 'view3d') { const set = result.kits[+b.dataset.k].sets[+b.dataset.s]; dlg.close(); await loadPlan(set, { sets: result.kits[+b.dataset.k].sets.map((x) => ({ base: x.base, modules: x.modules })), idx: +b.dataset.s }); }
   else if (a === 'send') sendWhats();
   else if (a === 'download') { msg('Gerando a planilha…'); const f = await makeFile(); saveFile(f); msg(`Planilha "${f.name}" baixada.`, 'ok'); }
 }
