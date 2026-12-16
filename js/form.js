@@ -1,6 +1,6 @@
 // Assistente "Montar pela minha lista": o cliente informa medicamentos e quantidades; o planner calcula Open Sets,
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
-import { COLORS, ASSISTANT, BASE_DIMS } from './config.js';
+import { COLORS, ASSISTANT, BASE_DIMS, DIVIDIR } from './config.js';
 import { holeTypes, kindOf, planOrder } from './planner.js';
 import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola, loadReferencia, estimateDiameter } from './ampolas.js';
 
