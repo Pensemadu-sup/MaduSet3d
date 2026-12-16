@@ -49,6 +49,9 @@ export const ASSISTANT = {
 };
 // Regra de escolha das peças: ampola menor pode ir em furo maior (usa a peça maior, com menos peças). Confirmar com a MAD.U.
 export const PLANNER = { allowLargerHole: true };
+// Divisão em sets menores: quando um kit tem `aPartirDe` módulos ou mais, o cliente pode escolher sets de 4 ou de 2 módulos.
+// padrao: 0 = um set só (automático); 4 ou 2 = já divide assim.
+export const DIVIDIR = { aPartirDe: 8, tamanhos: [4, 2], padrao: 0 };
 // Frações do módulo: peças por módulo, passo entre peças (mm, medido nos GLBs / arquivos enviados) e profundidade.
 export const FRACTIONS = {
   '1/2': { slots: 2, pitch: 93.7, depth: 93.61 },
