@@ -1,6 +1,7 @@
 import { loadCatalog } from './data.js';
 import { Viewer } from './viewer.js';
 import { canPlace, nextFreeSlot, fmt } from './compat.js';
+import { joinShape, joinModules } from './juntar.js';
 import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
@@ -46,6 +47,12 @@ async function applyBase(n) {
   state.selection = state.selection || { mod: 0, slot: null };
   if (dropped) toast(`${dropped} peça(s) removida(s): a nova base tem menos módulos.`);
   commit();
+}
+/* Lista os pares de sets que juntos formam uma base fabricada. */
+function drawJoin() {
+  const p = state.plan, bases = p.sets.map((s, k) => (k === p.idx ? state.base : s.base)), opts = [];
+  for (let i = 0; i < bases.length; i++) for (let j = i + 1; j < bases.length; j++) joinShape(bases[i], bases[j]).forEach((o) => opts.push(`<button type="button" data-act="juntarpar" data-i="${i}" data-j="${j}" data-m="${o.modo}"><b>Set ${i + 1} + Set ${j + 1}</b><small>vira 1 base de ${o.base} módulos · ${o.modo === 'cima' ? `Set ${i + 1} em cima, Set ${j + 1} embaixo` : `Set ${i + 1} à esquerda, Set ${j + 1} à direita`}</small></button>`));
+  $('#joinpanel').innerHTML = opts.length ? `<p>Juntar em uma base só:</p>${opts.join('')}` : '<p>Esses sets não formam uma base que a MAD.U fabrique (1, 2, 3, 4, 6, 8, 10 ou 12 módulos). Por exemplo: 4 + 4 vira 8, e 6 + 6 vira 12.</p>';
 }
 /** Carrega no configurador um set calculado pelo assistente ({base, modules}). */
 async function loadPlan(set, plan) {
@@ -105,6 +112,13 @@ const A = {
   colorscope: (el) => { const s = state.selection; const id = state.activeColor;
     state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
+    juntar: () => { const j = $('#joinpanel'); j.hidden = !j.hidden; if (!j.hidden) drawJoin(); },
+  juntarpar: async (el) => { const p = state.plan, i = +el.dataset.i, j = +el.dataset.j; if (!p) return;
+    p.sets[p.idx] = { base: state.base, modules: state.modules };
+    const a = p.sets[i], b = p.sets[j], o = joinShape(a.base, b.base).find((x) => x.modo === el.dataset.m); if (!o) return;
+    const merged = { base: o.base, modules: joinModules(a.modules, a.base, b.modules, b.base, o.modo) };
+    p.sets = p.sets.filter((_, k) => k !== j).map((s, k) => (k === i ? merged : s)); p.idx = i; $('#joinpanel').hidden = true;
+    await loadPlan(merged, p); toast(`Sets juntados: base de ${o.base} módulos.`); },
     plan: async (el) => { const p = state.plan, i = +el.dataset.i; if (!p || i === p.idx) return;
     p.sets[p.idx] = { base: state.base, modules: state.modules }; p.idx = i; await loadPlan(p.sets[i], p); },
   home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
@@ -151,7 +165,8 @@ function render() {
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   $('#app').classList.toggle('has-base', !!state.base); $('#homeTop').hidden = !state.base;
   const sb = $('#setbar'), pl = state.plan; sb.hidden = !(pl && state.base);
-  if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('');
+   if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('') + '<button type="button" class="join" data-act="juntar">Juntar</button>';
+  if (!pl) $('#joinpanel').hidden = true;
   if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   renderSelbar();
