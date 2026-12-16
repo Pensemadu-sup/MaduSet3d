@@ -1,0 +1,243 @@
+{
+ "_aviso": "Sugestão baseada na ISO 26825 (ABNT NBR ISO 26825) e na ASTM D4774, que definem as cores dos rótulos de seringas usadas em anestesia. Não é uma tabela da Anvisa. A cor é só um apoio: sempre ler o rótulo. Revisar com farmacêutico antes de uso oficial.",
+ "classes": [
+  {
+   "id": "inducao",
+   "nome": "Agentes de indução",
+   "padrao": "Amarelo",
+   "cor": "amarelo"
+  },
+  {
+   "id": "benzo",
+   "nome": "Benzodiazepínicos",
+   "padrao": "Laranja",
+   "cor": "laranja"
+  },
+  {
+   "id": "benzo_antag",
+   "nome": "Antagonistas de benzodiazepínicos",
+   "padrao": "Laranja com listras brancas",
+   "cor": "laranja-l"
+  },
+  {
+   "id": "relaxantes",
+   "nome": "Bloqueadores neuromusculares",
+   "padrao": "Vermelho fluorescente",
+   "cor": "vermelho"
+  },
+  {
+   "id": "relaxantes_antag",
+   "nome": "Reversores do bloqueio neuromuscular",
+   "padrao": "Vermelho fluorescente com listras brancas",
+   "cor": null
+  },
+  {
+   "id": "opioides",
+   "nome": "Opioides",
+   "padrao": "Azul",
+   "cor": "azul"
+  },
+  {
+   "id": "opioides_antag",
+   "nome": "Antagonistas de opioides",
+   "padrao": "Azul com listras brancas",
+   "cor": "azul-l"
+  },
+  {
+   "id": "tranq",
+   "nome": "Tranquilizantes maiores e antieméticos",
+   "padrao": "Salmão",
+   "cor": null
+  },
+  {
+   "id": "vasopressores",
+   "nome": "Vasopressores",
+   "padrao": "Violeta",
+   "cor": "lilas"
+  },
+  {
+   "id": "hipotensores",
+   "nome": "Hipotensores",
+   "padrao": "Violeta com listras brancas",
+   "cor": "lilas-l"
+  },
+  {
+   "id": "locais",
+   "nome": "Anestésicos locais",
+   "padrao": "Cinza",
+   "cor": "cinza"
+  },
+  {
+   "id": "anticolinergicos",
+   "nome": "Anticolinérgicos",
+   "padrao": "Verde",
+   "cor": "verde"
+  }
+ ],
+ "items": [
+  {
+   "name": "Adrenalina",
+   "classe": "vasopressores"
+  },
+  {
+   "name": "Alfentanila",
+   "classe": "opioides"
+  },
+  {
+   "name": "Atracúrio",
+   "classe": "relaxantes"
+  },
+  {
+   "name": "Atropina",
+   "classe": "anticolinergicos"
+  },
+  {
+   "name": "Bupivacaína 0,5%",
+   "classe": "locais"
+  },
+  {
+   "name": "Bupivacaína 0,5% hiperbárica",
+   "classe": "locais"
+  },
+  {
+   "name": "Cetamina",
+   "classe": "inducao"
+  },
+  {
+   "name": "Cisatracúrio",
+   "classe": "relaxantes"
+  },
+  {
+   "name": "Clonidina",
+   "classe": "hipotensores"
+  },
+  {
+   "name": "Clorpromazina",
+   "classe": "tranq"
+  },
+  {
+   "name": "Diazepam",
+   "classe": "benzo"
+  },
+  {
+   "name": "Efedrina",
+   "classe": "vasopressores"
+  },
+  {
+   "name": "Etomidato",
+   "classe": "inducao"
+  },
+  {
+   "name": "Fenilefrina",
+   "classe": "vasopressores"
+  },
+  {
+   "name": "Fentanila",
+   "classe": "opioides"
+  },
+  {
+   "name": "Flumazenil",
+   "classe": "benzo_antag"
+  },
+  {
+   "name": "Hidralazina",
+   "classe": "hipotensores"
+  },
+  {
+   "name": "Levobupivacaína",
+   "classe": "locais"
+  },
+  {
+   "name": "Lidocaína 2% sem vasoconstritor",
+   "classe": "locais"
+  },
+  {
+   "name": "Meperidina",
+   "classe": "opioides"
+  },
+  {
+   "name": "Metadona",
+   "classe": "opioides"
+  },
+  {
+   "name": "Midazolam",
+   "classe": "benzo"
+  },
+  {
+   "name": "Morfina",
+   "classe": "opioides"
+  },
+  {
+   "name": "Naloxona",
+   "classe": "opioides_antag"
+  },
+  {
+   "name": "Neostigmina",
+   "classe": "relaxantes_antag"
+  },
+  {
+   "name": "Nitroglicerina",
+   "classe": "hipotensores"
+  },
+  {
+   "name": "Nitroprussiato de sódio",
+   "classe": "hipotensores"
+  },
+  {
+   "name": "Noradrenalina",
+   "classe": "vasopressores"
+  },
+  {
+   "name": "Ondansetrona",
+   "classe": "tranq"
+  },
+  {
+   "name": "Pancurônio",
+   "classe": "relaxantes"
+  },
+  {
+   "name": "Propofol",
+   "classe": "inducao"
+  },
+  {
+   "name": "Remifentanila",
+   "classe": "opioides"
+  },
+  {
+   "name": "Rocurônio",
+   "classe": "relaxantes"
+  },
+  {
+   "name": "Ropivacaína",
+   "classe": "locais"
+  },
+  {
+   "name": "Succinilcolina",
+   "classe": "relaxantes"
+  },
+  {
+   "name": "Sufentanila",
+   "classe": "opioides"
+  },
+  {
+   "name": "Sugamadex",
+   "classe": "relaxantes_antag"
+  },
+  {
+   "name": "Tiopental",
+   "classe": "inducao"
+  },
+  {
+   "name": "Tramadol",
+   "classe": "opioides"
+  },
+  {
+   "name": "Vasopressina",
+   "classe": "vasopressores"
+  },
+  {
+   "name": "Vecurônio",
+   "classe": "relaxantes"
+  }
+ ]
+}
