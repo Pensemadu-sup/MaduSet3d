@@ -28,9 +28,7 @@
         <button data-view="front" type="button">Frontal</button><button data-view="side" type="button">Lateral</button>
       </div>
       <div id="modbadge" class="modbadge" aria-live="polite"></div>
-      .setbar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:flex;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);padding:4px;border-radius:999px;box-shadow:var(--shadow);z-index:2} .setbar[hidden]{display:none}
-.setbar button{padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;color:#1E1B1F;min-height:44px;line-height:1.15} .setbar button small{display:block;font-weight:400;font-size:11px;opacity:.7}
-.setbar button:hover{background:#e9e4ef} .setbar button.on{background:#1E1B1F;color:#fff}
+     <div id="setbar" class="setbar" role="group" aria-label="Sets do pedido" hidden></div>
       <div id="selbar" class="selbar" role="toolbar" aria-label="Peça selecionada" hidden></div>
       <p class="hint">Arraste para girar · role ou pince para o zoom · clique numa peça para selecionar</p>
       <div class="loader" aria-hidden="true"><i></i></div>
