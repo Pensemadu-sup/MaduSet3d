@@ -36,6 +36,9 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .views{position:absolute;left:16px;top:16px;display:flex;gap:4px;background:rgba(255,255,255,.88);backdrop-filter:blur(8px);padding:4px;border-radius:999px;box-shadow:var(--shadow)}
 .views button{padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;color:#1E1B1F;min-height:40px}
 .views button:hover{background:#1E1B1F;color:#fff}
+.setbar{position:absolute;left:50%;bottom:48px;transform:translateX(-50%);display:flex;gap:4px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);padding:4px;border-radius:999px;box-shadow:var(--shadow);z-index:2} .setbar[hidden]{display:none}
+.setbar button{padding:6px 16px;border-radius:999px;font-size:13px;font-weight:600;color:#1E1B1F;min-height:44px;line-height:1.15} .setbar button small{display:block;font-weight:400;font-size:11px;opacity:.7}
+.setbar button:hover{background:#e9e4ef} .setbar button.on{background:#1E1B1F;color:#fff}
 .hint{position:absolute;left:0;right:0;bottom:12px;margin:0;text-align:center;font-size:12px;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none;padding:0 16px}
 .empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:6px;color:#fff;pointer-events:none}
 .empty b{font-size:clamp(20px,3vw,30px);letter-spacing:-.03em} .empty span{opacity:.9;font-size:14px}
