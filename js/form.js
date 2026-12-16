@@ -1,8 +1,9 @@
 // Assistente "Montar pela minha lista": o cliente informa medicamentos e quantidades; o planner calcula Open Sets,
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
 import { COLORS, ASSISTANT, BASE_DIMS, DIVIDIR } from './config.js';
-import { holeTypes, kindOf, planOrder, splitBases } from './planner.js';
+import { holeTypes, kindOf, planOrder } from './planner.js';
 import { loadCores, classOf, recommendedColor } from './cores.js';
+import { dimsLabel } from './juntar.js';
 import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola, loadReferencia, estimateDiameter } from './ampolas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +17,7 @@ function auto(l) {
   if (!hasAmpolas() || l.manual) return null;
   const a = lookupAmpola(l.name, l.ml); if (!a) return null;
   const hole = a.kind === 'round' ? holeTypes(cat).filter((t) => kindOf(t) === 'round').find((t) => parseInt(t) >= Math.ceil(a.diameter - 1e-6)) || '' : '';
-return { kind: a.kind, size: hole, estimated: a.estimated };
+  return { kind: a.kind, size: hole, estimated: a.estimated };
 }
 /* Sugestão pelo volume (padrão ISO) para quem escolheu "Redonda": some quando já há diâmetro escolhido. */
 function sug(l, rounds) {
@@ -34,7 +35,7 @@ export async function initAssistant(o) {
   cat = o.catalog; loadPlan = o.loadPlan; dlg = document.getElementById('assist'); restoreDraft();
   o.button?.addEventListener('click', open);
   dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange);
-await Promise.all([loadAmpolas(), loadMedicamentos(), loadReferencia(), loadCores()]);  
+  await Promise.all([loadAmpolas(), loadMedicamentos(), loadReferencia(), loadCores()]);
 }
 function open() { view = 'list'; render(); if (!dlg.open) dlg.showModal(); }
 
@@ -75,7 +76,7 @@ function rowHtml(l, i) {
 function listHtml() {
   return `<form class="as" novalidate onsubmit="return false"><header class="as-h"><div><h2 id="as-title">Monte seu MAD.U SET pela sua lista</h2><p>Conte o que você guarda. A gente calcula quantos módulos e sets você precisa e mostra em 3D.</p></div><button type="button" class="x big" data-a="close" aria-label="Fechar">✕</button></header>
     <div class="as-scroll"><datalist id="dl-names">${allNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-<div class="as-tools"><button type="button" class="ghost sm" data-a="recolor">Aplicar cores recomendadas</button><button type="button" class="ghost sm" data-a="csv-tpl">Baixar planilha modelo</button><label class="ghost sm filebtn">Importar planilha (.csv)<input type="file" accept=".csv,text/csv" data-a="csv-file" hidden></label></div>
+      <div class="as-tools"><button type="button" class="ghost sm" data-a="recolor">Aplicar cores recomendadas</button><button type="button" class="ghost sm" data-a="csv-tpl">Baixar planilha modelo</button><label class="ghost sm filebtn">Importar planilha (.csv)<input type="file" accept=".csv,text/csv" data-a="csv-file" hidden></label></div>
       <ol class="rows">${lines.map(rowHtml).join('')}</ol>
       <button type="button" class="add" data-a="add">+ Adicionar medicamento</button></div>
     <footer class="as-f"><div class="as-live" aria-live="polite" id="as-live"></div><button type="button" class="pri" data-a="calc">Calcular meu set</button></footer></form>`;
@@ -93,7 +94,7 @@ function updateLive() {
 /* ---------------- resultado ---------------- */
 /* Se algum kit é grande (8 módulos ou mais), o cliente pode dividir em sets menores (4 ou 2 módulos). */
 function splitHtml(r) {
-  if (Math.max(0, ...r.kits.map((k) => Math.max(0, ...splitBases(k.moduleCount)))) < DIVIDIR.aPartirDe) return '';
+  const mc = Math.max(0, ...r.kits.map((k) => k.moduleCount)); if (mc < DIVIDIR.aPartirDe) return '';
   const opt = (v, t) => `<button type="button" class="sg ${splitSize === v ? 'on' : ''}" data-a="split" data-v="${v}" aria-pressed="${splitSize === v}">${t}</button>`;
   return `<div class="f"><span>Como dividir os módulos?</span><div class="seg" role="group" aria-label="Divisão em sets">${opt(0, 'Um set só')}${DIVIDIR.tamanhos.map((n) => opt(n, `Sets de ${n} módulos`)).join('')}</div><em class="help">Sets menores são mais leves e fáceis de levar. O total de módulos é o mesmo.</em></div>`;
 }
@@ -171,7 +172,7 @@ export function sendConfig(state, notify, extra = []) {
   const rows = [['Módulo', 'Open Set', 'Fração', 'Medidas (mm)', 'Cor', 'Gravação']]; let total = 0;
   state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; total++; const p = cat[id];
     rows.push([mi + 1, p.model, p.frac, `${p.w} × ${p.d} × ${p.h}`, COLORS.find((c) => c.id === m.colors[si])?.name || '', m.texts?.[si] || '']); }));
-  const resumo = [['Montagem MAD.U SET (configurador 3D)'], ['Data', new Date().toLocaleString('pt-BR')], ['Base', `${state.base} módulos (${BASE_DIMS[state.base].catalog})`], ['Base inicial escolhida', `${state.initialBase} módulos`], ['Open Sets', total]];
+  const resumo = [['Montagem MAD.U SET (configurador 3D)'], ['Data', new Date().toLocaleString('pt-BR')], ['Base', `${state.base} módulos (${dimsLabel(state.base, state.cells)})`], ['Base inicial escolhida', `${state.initialBase} módulos`], ['Open Sets', total]];
   return sendWhats([['Resumo', resumo, [24, 40]], ['Montagem', rows, [9, 16, 8, 22, 14, 36]]], notify, extra);
 }
 

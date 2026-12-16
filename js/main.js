@@ -1,7 +1,7 @@
 import { loadCatalog } from './data.js';
 import { Viewer } from './viewer.js';
 import { canPlace, nextFreeSlot, fmt } from './compat.js';
-import { joinShape, joinModules } from './juntar.js';
+import { joinSets, normalize, standardCells } from './juntar.js';
 import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
@@ -9,7 +9,7 @@ import { initAssistant, sendConfig } from './form.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
-const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null };
+const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null, cells: null };
 let catalog, viewer;
 const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 
@@ -19,8 +19,8 @@ let tt; function toast(msg, kind = '', action = null) {
   if (action) { const b = document.createElement('button'); b.type = 'button'; b.className = 'tact'; b.textContent = action.label; b.onclick = () => { clearTimeout(tt); t.className = ''; action.fn(); }; t.append(' ', b); }
   t.className = 'show ' + kind + (action ? ' act' : ''); clearTimeout(tt); tt = setTimeout(() => (t.className = ''), action ? 7000 : 3800);
 }
-const snap = () => ({ base: state.base, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] })) });
-async function restore(b) { state.modules = b.modules; await applyBase(b.base); state.selection = b.selection; commit(); toast('Exclusão desfeita.', 'ok'); }
+const snap = () => ({ base: state.base, cells: state.cells, selection: state.selection && { ...state.selection }, modules: state.modules.map((m) => ({ frac: m.frac, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] })) });
+async function restore(b) { state.modules = b.modules; if (b.cells) await applyCells(b.cells); else await applyBase(b.base); state.selection = b.selection; commit(); toast('Exclusão desfeita.', 'ok'); }
 
 /** Foto da vista superior (sem seleção), em PNG com o fundo laranja da MAD.U; a câmera volta como estava. */
 async function topPhoto() {
@@ -37,7 +37,7 @@ async function topPhoto() {
 
 /* ---------- ações ---------- */
 async function applyBase(n) {
-  const old = state.modules; state.base = n;
+  const old = state.modules; state.base = n; state.cells = null;
   state.modules = Array.from({ length: n }, (_, i) => old[i] || newModule());
   const dropped = old.slice(n).reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   if (state.selection && state.selection.mod >= n) state.selection = null;
@@ -48,24 +48,40 @@ async function applyBase(n) {
   if (dropped) toast(`${dropped} peça(s) removida(s): a nova base tem menos módulos.`);
   commit();
 }
-/* Lista os pares de sets que juntos formam uma base fabricada. */
-function drawJoin() {
-  const p = state.plan, bases = p.sets.map((s, k) => (k === p.idx ? state.base : s.base)), opts = [];
-  for (let i = 0; i < bases.length; i++) for (let j = i + 1; j < bases.length; j++) joinShape(bases[i], bases[j]).forEach((o) => opts.push(`<button type="button" data-act="juntarpar" data-i="${i}" data-j="${j}" data-m="${o.modo}"><b>Set ${i + 1} + Set ${j + 1}</b><small>vira 1 base de ${o.base} módulos · ${o.modo === 'cima' ? `Set ${i + 1} em cima, Set ${j + 1} embaixo` : `Set ${i + 1} à esquerda, Set ${j + 1} à direita`}</small></button>`));
-  $('#joinpanel').innerHTML = opts.length ? `<p>Juntar em uma base só:</p>${opts.join('')}` : '<p>Esses sets não formam uma base que a MAD.U fabrique (1, 2, 3, 4, 6, 8, 10 ou 12 módulos). Por exemplo: 4 + 4 vira 8, e 6 + 6 vira 12.</p>';
-}
 /** Carrega no configurador um set calculado pelo assistente ({base, modules}). */
+/** Formato livre (ex.: L): `cells` = [coluna, fileira] de cada módulo. */
+async function applyCells(cells) {
+  const old = state.modules; state.cells = cells; state.base = cells.length;
+  state.modules = Array.from({ length: cells.length }, (_, i) => old[i] || newModule());
+  if (state.selection && state.selection.mod >= cells.length) state.selection = null;
+  $('#stage').classList.add('loading');
+  try { await viewer.setCells(cells); } catch (e) { console.error(e); toast('Não foi possível montar o modelo 3D deste formato.', 'err'); }
+  $('#stage').classList.remove('loading');
+  state.selection = state.selection || { mod: 0, slot: null };
+  commit();
+}
+/* Lista as formas de juntar cada par de sets. */
+function drawJoin() {
+  const p = state.plan, cur = (k) => (k === p.idx ? { base: state.base, cells: state.cells, modules: state.modules } : p.sets[k]), opts = [];
+  for (let i = 0; i < p.sets.length; i++) for (let j = i + 1; j < p.sets.length; j++) for (const modo of ['cima', 'lado']) {
+    const r = joinSets(cur(i), cur(j), modo);
+    opts.push(`<button type="button" data-act="juntarpar" data-i="${i}" data-j="${j}" data-m="${modo}"><b>Set ${i + 1} + Set ${j + 1}</b><small>${modo === 'cima' ? `Set ${j + 1} embaixo do Set ${i + 1}` : `Set ${j + 1} ao lado do Set ${i + 1}`} · ${r.cells ? 'formato especial' : 'base padrão'} de ${r.base} módulos</small></button>`);
+  }
+  $('#joinpanel').innerHTML = `<p>Juntar em uma base só:</p>${opts.join('')}`;
+}
 async function loadPlan(set, plan) {
   state.plan = plan && plan.sets.length > 1 ? plan : null;   // vários sets no pedido: barra para alternar entre eles
   state.initialBase = set.base;
   state.modules = set.modules.map((m) => ({ frac: null, slots: [...m.slots], colors: [...m.colors], texts: [...m.texts] }));
   state.selection = { mod: 0, slot: null };
-  await applyBase(set.base); go(2, true);
+  if (set.cells) await applyCells(set.cells); else await applyBase(set.base);
+  go(2, true);
 }
 const chooseBase = async (n) => { state.plan = null; state.initialBase = n; await applyBase(n); };
 async function expandTo(nb) { const from = state.base; await applyBase(nb); toast(`Estrutura ampliada: ${from} → ${nb} módulos.`, 'ok'); pulse(); }
 function pulse() { const b = $('#modbadge'); b.classList.add('grew'); setTimeout(() => b.classList.remove('grew'), 1600); }
 async function shrink() {
+  if (state.cells) return;   // formato livre não encolhe sozinho
   const r = compact(state.modules, catalog, state.initialBase); if (!r) return;
   const from = state.base; state.modules = r.modules; await applyBase(r.target);
   toast(`Estrutura reduzida: ${from} → ${r.target} módulos.`);
@@ -85,8 +101,8 @@ const A = {
     if (sel && sel.slot !== null) { const si = place(sel.mod, p.id, sel.slot); if (si !== false) { state.selection = { mod: sel.mod, slot: null }; commit(); } return; }
     let t = findTarget(state.modules, p, catalog, sel?.mod ?? 0), grew = false;
     if (t < 0) {
-      const nb = nextBase(state.base);
-      if (!nb) { toast('Capacidade máxima: 12 módulos. Remova uma peça para continuar.', 'err'); return; }
+      const nb = state.cells ? null : nextBase(state.base);
+      if (!nb) { toast(state.cells ? 'Sem espaço nesta montagem: ela não amplia sozinha. Remova uma peça ou junte outro set.' : 'Capacidade máxima: 12 módulos. Remova uma peça para continuar.', 'err'); return; }
       const first = state.modules.length; await expandTo(nb); grew = true;
       t = findTarget(state.modules, p, catalog, first);
       if (t < 0) { toast('Não foi possível posicionar a peça.', 'err'); return; }
@@ -112,19 +128,23 @@ const A = {
   colorscope: (el) => { const s = state.selection; const id = state.activeColor;
     state.modules.forEach((m, mi) => { if (el.dataset.scope === 'all' || (s && s.mod === mi)) m.slots.forEach((x, si) => { if (x) m.colors[si] = id; }); }); commit(); },
   selpiece: (el) => { state.selection = { mod: +el.dataset.mi, slot: +el.dataset.si }; const c = state.modules[state.selection.mod].colors[state.selection.slot]; if (c) state.activeColor = c; commit(); },
-    juntar: () => { const j = $('#joinpanel'); j.hidden = !j.hidden; if (!j.hidden) drawJoin(); },
+  delmod: async () => { const s = state.selection; if (!s || state.modules.length < 2) return;
+    const before = snap(), i = s.mod, r = normalize({ cells: (state.cells || standardCells(state.base)).filter((_, k) => k !== i), modules: state.modules.filter((_, k) => k !== i) });
+    state.modules = r.modules; state.initialBase = r.base; state.selection = { mod: 0, slot: null };
+    if (r.cells) await applyCells(r.cells); else await applyBase(r.base);
+    toast(`Módulo ${i + 1} excluído · ${r.base} módulos.`, '', { label: 'Desfazer', fn: () => restore(before) }); },
+  juntar: () => { const j = $('#joinpanel'); j.hidden = !j.hidden; if (!j.hidden) drawJoin(); },
   juntarpar: async (el) => { const p = state.plan, i = +el.dataset.i, j = +el.dataset.j; if (!p) return;
-    p.sets[p.idx] = { base: state.base, modules: state.modules };
-    const a = p.sets[i], b = p.sets[j], o = joinShape(a.base, b.base).find((x) => x.modo === el.dataset.m); if (!o) return;
-    const merged = { base: o.base, modules: joinModules(a.modules, a.base, b.modules, b.base, o.modo) };
-    p.sets = p.sets.filter((_, k) => k !== j).map((s, k) => (k === i ? merged : s)); p.idx = i; $('#joinpanel').hidden = true;
-    await loadPlan(merged, p); toast(`Sets juntados: base de ${o.base} módulos.`); },
-    plan: async (el) => { const p = state.plan, i = +el.dataset.i; if (!p || i === p.idx) return;
-    p.sets[p.idx] = { base: state.base, modules: state.modules }; p.idx = i; await loadPlan(p.sets[i], p); },
+    p.sets[p.idx] = { base: state.base, cells: state.cells, modules: state.modules };
+    const merged = joinSets(p.sets[i], p.sets[j], el.dataset.m);
+    p.sets = p.sets.filter((_, k) => k !== j).map((x, k) => (k === i ? merged : x)); p.idx = i; $('#joinpanel').hidden = true;
+    await loadPlan(merged, p); toast(`Sets juntados: ${merged.cells ? 'formato especial' : 'base'} de ${merged.base} módulos.`); },
+  plan: async (el) => { const p = state.plan, i = +el.dataset.i; if (!p || i === p.idx) return;
+    p.sets[p.idx] = { base: state.base, cells: state.cells, modules: state.modules }; p.idx = i; await loadPlan(p.sets[i], p); },
   home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
     if (has && el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar e voltar'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = ''; viewer.clearAll(); viewer.baseN = null; $('#modbadge').innerHTML = '';
-    Object.assign(state, { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null }); commit(); },
+    Object.assign(state, { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null, cells: null }); commit(); },
   reset: async (el) => { if (el.dataset.arm !== '1') { const lbl = el.textContent; el.dataset.arm = '1'; el.textContent = 'Confirmar: apagar tudo'; setTimeout(() => { el.dataset.arm = ''; if (el.isConnected) el.textContent = lbl; }, 3000); return; }
     el.dataset.arm = '';
     state.modules = state.modules.map(newModule); await applyBase(state.initialBase); state.selection = { mod: 0, slot: null }; state.activeColor = 'laranja'; go(2, true); toast('Montagem reiniciada.'); },
@@ -139,7 +159,7 @@ const A = {
   copy: async () => { const txt = JSON.stringify(buildPayload(), null, 2); try { await navigator.clipboard.writeText(txt); toast('Configuração copiada.', 'ok'); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Configuração copiada.', 'ok'); } catch { toast('Não foi possível copiar automaticamente.', 'err'); } ta.remove(); } },
 };
 export function buildPayload() {
-  return { schema: 'madu-set-config/1', base: { initialModules: state.initialBase, modules: state.base, expanded: state.base !== state.initialBase },
+  return { schema: 'madu-set-config/1', base: { initialModules: state.initialBase, modules: state.base, expanded: state.base !== state.initialBase, cells: state.cells },
     modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si], engraving: m.texts?.[si] || null }).filter(Boolean) })),
     engravingAreaConfirmed: !ENGRAVING.provisional };
 }
@@ -156,6 +176,7 @@ function go(step, force) {
 
 /* ---------- render ---------- */
 function render() {
+  UI.setCustom(!!state.cells);
   const body = $('#panelBody'); const keepScroll = body.scrollTop;
   const html = [UI.stepBase, UI.stepOpen, UI.stepColors, UI.stepEngrave, UI.stepSummary][state.step - 1](state, A, catalog, state.snapshot);
   body.innerHTML = html; body.scrollTop = keepScroll;
@@ -165,7 +186,7 @@ function render() {
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   $('#app').classList.toggle('has-base', !!state.base); $('#homeTop').hidden = !state.base;
   const sb = $('#setbar'), pl = state.plan; sb.hidden = !(pl && state.base);
-   if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('') + '<button type="button" class="join" data-act="juntar">Juntar</button>';
+  if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('') + '<button type="button" class="join" data-act="juntar">Juntar</button>';
   if (!pl) $('#joinpanel').hidden = true;
   if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
   $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';

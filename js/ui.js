@@ -1,3 +1,4 @@
+import { dimsLabel } from './juntar.js';
 import { MODULE, COLORS, BASES, BASE_DIMS, ENGRAVING, FRACTIONS, PROVISIONAL_BASES } from './config.js';
 import { canPlace, fmt, fitsInFree, fracSummary } from './compat.js';
 import { findTarget, nextBase } from './expand.js';
@@ -13,7 +14,8 @@ const ico = {
   check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
-export function moduleLabel(i, n) { return n > 4 ? `${i < n / 2 ? 'Traseira' : 'Frontal'} ${(i % (n / 2)) + 1}` : `Módulo ${i + 1}`; }
+let custom = false; export const setCustom = (v) => { custom = v; };   // formato livre (L): módulos só numerados
+export function moduleLabel(i, n) { return custom || n <= 4 ? `Módulo ${i + 1}` : `${i < n / 2 ? 'Traseira' : 'Frontal'} ${(i % (n / 2)) + 1}`; }
 
 /* ---------------- 1. Bases ---------------- */
 function baseGrid(n) {
@@ -51,7 +53,7 @@ export function stepOpen(s, a, cat) {
     const items = Object.values(cat).filter((p) => p.frac === f); if (!items.length) return '';
     return `<h3>${f} do módulo <small>${fmt(items[0].d)} × ${fmt(items[0].w)} mm · ${FRACTIONS[f].slots} por módulo</small></h3><div class="grid pieces">${items.map((p) => {
       const r = canPlace(m, p, cat, repl);
-      const tgt = findTarget(s.modules, p, cat, mi), nb = nextBase(n);
+      const tgt = findTarget(s.modules, p, cat, mi), nb = custom ? null : nextBase(n);
       const canAdd = repl !== null ? r.ok : (tgt >= 0 || nb !== null);
       const hint = repl !== null ? '' : r.ok ? '' : tgt >= 0 ? `Não cabe aqui; vai para o ${moduleLabel(tgt, n).toLowerCase()}` : nb ? `Sem espaço: amplia a base para ${nb} módulos` : 'Capacidade máxima da base atingida';
       return `<article class="card piece ${canAdd ? '' : 'no'}">${pieceSvg(p)}
@@ -68,7 +70,7 @@ export function stepOpen(s, a, cat) {
   return `<h2>Escolha os Open Sets</h2><p class="lead">Adicione as peças. O sistema calcula o encaixe com as medidas reais e, se não houver espaço, amplia a base sozinho para o próximo tamanho.</p>
   <div class="chips" role="tablist">${chips}</div>${depthBar(m, cat)}${whyBox}
   ${repl !== null ? `<div class="sel"><span>Peça selecionada: <b>${esc(cat[m.slots[repl]].model)} ${cat[m.slots[repl]].frac}</b></span><button class="danger" data-act="remove">Excluir peça</button></div>` : ''}
-  <div class="rowbtns"><button data-act="clearmod" ${m.slots.some(Boolean) ? '' : 'disabled'}>Esvaziar módulo</button></div>${groups}${missing}`;
+  <div class="rowbtns"><button data-act="clearmod" ${m.slots.some(Boolean) ? '' : 'disabled'}>Esvaziar módulo</button><button data-act="delmod" ${n > 1 ? '' : 'disabled'}>Excluir módulo da base</button></div>${groups}${missing}`;
 }
 
 /* ---------------- 3. Cores ---------------- */
@@ -116,7 +118,7 @@ export function stepSummary(s, a, cat, img) {
   const n = s.modules.length; const rows = []; let total = 0, engraved = 0;
   s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++; if ((m.texts?.[si] || '').trim()) engraved++;
     rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td><td>${esc(m.texts?.[si] || '—')}</td></tr>`); }));
-  const bs = BASE_DIMS[s.base];
+  const bs = { catalog: dimsLabel(s.base, s.cells) };
   return `<h2>Resumo da configuração</h2>
   ${img ? `<img class="snap" src="${img}" alt="Visualização final do seu MAD.U SET">` : ''}
   <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravações</dt><dd>${engraved} ${engraved === 1 ? 'peça' : 'peças'}</dd></div></dl>

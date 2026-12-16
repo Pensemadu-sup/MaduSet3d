@@ -106,6 +106,41 @@ export class Viewer {
     if (prev) { this.setView(this.currentView || 'persp', true, true); }   // expansão: câmera acompanha com suavidade
     else { this.userMoved = false; this.setView('persp', false); }
   }
+  /** Base em formato livre (ex.: L): `cells` = [coluna, fileira] de cada módulo. Usa as placas de 1 a 4 módulos, fileira por fileira. */
+  async setCells(cells) {
+    const key = `cells:${JSON.stringify(cells)}`; if (this.baseN === key) return;
+    const PX = 72.4, PZ = 193.12, rows = new Map(), chunks = [];
+    cells.forEach(([c, r]) => { if (!rows.has(r)) rows.set(r, []); rows.get(r).push(c); });
+    for (const [r, cs] of rows) {
+      cs.sort((a, b) => a - b);
+      for (let i = 0; i < cs.length;) { let j = i; while (j + 1 < cs.length && cs[j + 1] === cs[j] + 1) j++;
+        let left = j - i + 1, c = cs[i]; while (left > 0) { const k = Math.min(left, 4); chunks.push({ n: k, c0: c, r }); c += k; left -= k; } i = j + 1; }
+    }
+    const need = [...new Set(chunks.map((x) => x.n))];
+    const [mg, ...loaded] = await Promise.all([this.modGeo ? this.modGeo : (this.modGeo = loadModuleGeo()), ...need.map((n) => loadBase(n))]);
+    const byN = new Map(need.map((n, i) => [n, loaded[i]]));
+    const prev = this.baseN; this.clearAll(true);
+    this.baseN = key; const centers = cells.map(([c, r]) => [c * PX, r * PZ]); this.layout = centers;
+    for (const ch of chunks) {
+      const plate = new THREE.Mesh(byN.get(ch.n).plateGeo, this.baseMat); plate.position.set((ch.c0 + (ch.n - 1) / 2) * PX, 0, ch.r * PZ);
+      plate.castShadow = plate.receiveShadow = true; this.root.add(plate);
+    }
+    for (const [x, z] of centers) { const m = new THREE.Mesh(mg, this.baseMat); m.position.set(x, 0, z); m.castShadow = m.receiveShadow = true; this.root.add(m); }
+    const inv = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    centers.forEach(([x, z], i) => {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(MODULE.outerW, MODULE.h, MODULE.outerD), inv);
+      p.position.set(x, MOD_Y, z); p.userData.mod = i; this.root.add(p); this.pickers.push(p);
+    });
+    const xs = centers.map((c) => c[0]), zs = centers.map((c) => c[1]);
+    const w = Math.max(...xs) - Math.min(...xs) + MODULE.outerW, d = Math.max(...zs) - Math.min(...zs) + MODULE.outerD;
+    this.bounds = { w, d, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2 };
+    const r = Math.max(w, d) * 0.75;
+    Object.assign(this.key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 2500 });
+    this.key.shadow.camera.updateProjectionMatrix();
+    this.key.position.set(this.bounds.cx - r * 0.6, 900, this.bounds.cz + r * 0.9); this.key.target.position.set(this.bounds.cx, 0, this.bounds.cz);
+    this.controls.minDistance = r * 0.5; this.controls.maxDistance = r * 6;
+    if (prev) { this.setView(this.currentView || 'persp', true, true); } else { this.userMoved = false; this.setView('persp', false); }
+  }
   clearAll(keepPieces = false) {
     const keep = new Set([this.ghosts, ...(keepPieces ? this.pieces.values() : [])]);
     for (const c of [...this.root.children]) if (!keep.has(c)) this.root.remove(c);
