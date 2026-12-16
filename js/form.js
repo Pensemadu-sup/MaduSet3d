@@ -2,13 +2,14 @@
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
 import { COLORS, ASSISTANT, BASE_DIMS, DIVIDIR } from './config.js';
 import { holeTypes, kindOf, planOrder } from './planner.js';
+import { loadCores, classOf, recommendedColor } from './cores.js';
 import { loadAmpolas, loadMedicamentos, hasAmpolas, allNames, allVolumes, medConc, lookupAmpola, loadReferencia, estimateDiameter } from './ampolas.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const KEY = 'madu-assist-draft/2';
 const uid = () => Math.random().toString(36).slice(2, 9);
 const blank = () => ({ id: uid(), name: '', ml: '', strength: '', maker: '', kind: '', size: '', qty: 10, kit: '', color: 'branco', manual: false });
-let cat, loadPlan, dlg, lines = [blank()], cust = { name: '', org: '', notes: '' }, view = 'list', errors = {}, result = null;
+let cat, loadPlan, dlg, lines = [blank()], cust = { name: '', org: '', notes: '' }, view = 'list', errors = {}, result = null, splitSize = DIVIDIR.padrao;
 
 /* Tamanho da ampola: pela tabela da MAD.U (medicamento + ml) quando existe; senão, o que o cliente escolher. */
 function auto(l) {
@@ -26,14 +27,14 @@ function sug(l, rounds) {
 const typeOf = (l) => { const a = auto(l), k = a ? a.kind : l.kind, s = a ? a.size : l.size; return k === 'round' ? s : k === 'square' ? '22×22 mm' : k === 'blister' ? 'Blister' : ''; };
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ lines, cust })); } catch { /* sem storage */ } };
 const restoreDraft = () => { try { const d = JSON.parse(localStorage.getItem(KEY) || 'null'); if (d?.lines?.length) { lines = d.lines; cust = { ...cust, ...d.cust }; } } catch { /* rascunho inválido */ } };
-const compute = () => planOrder(lines.map((l) => ({ ...l, type: typeOf(l) })), cat);
+const compute = () => planOrder(lines.map((l) => ({ ...l, type: typeOf(l) })), cat, splitSize);
 const grouped = (pieces) => { const m = new Map(); pieces.forEach((p) => m.set(p.id, (m.get(p.id) || 0) + 1)); return [...m].map(([id, n]) => `${n} × Open Set ${cat[id].frac} · ${cat[id].model}`).join(' + '); };
 
 export async function initAssistant(o) {
   cat = o.catalog; loadPlan = o.loadPlan; dlg = document.getElementById('assist'); restoreDraft();
   o.button?.addEventListener('click', open);
   dlg.addEventListener('click', onClick); dlg.addEventListener('input', onInput); dlg.addEventListener('change', onChange);
-await Promise.all([loadAmpolas(), loadMedicamentos(), loadReferencia()]);
+await Promise.all([loadAmpolas(), loadMedicamentos(), loadReferencia(), loadCores()]);  
 }
 function open() { view = 'list'; render(); if (!dlg.open) dlg.showModal(); }
 
@@ -50,6 +51,12 @@ function midHtml(l) {
     : l.kind === 'unknown' ? '<p class="help">Sem problema: a MAD.U confirma o tipo com você. Este item fica fora do cálculo por enquanto.</p>' : '';
   return `<div class="f"><span>Tipo de ampola</span>${miss}<div class="seg" role="group" aria-label="Tipo de ampola">${seg}</div>${er.kind ? '<em class="err">Escolha o tipo (ou "Não sei").</em>' : ''}</div>${sub}${qty}`;
 }
+/* Dica da cor pelo padrão ISO 26825 para o medicamento da linha (só aparece quando o medicamento é reconhecido). */
+function corHint(l) {
+  const c = classOf(l.name); if (!c) return '';
+  const rec = COLORS.find((x) => x.id === c.cor);
+  return `<em class="help">Padrão ISO 26825 (${esc(c.nome)}): ${esc(c.padrao)}.${rec ? ` <button type="button" class="lnk" data-a="color" data-v="${rec.id}">Usar ${esc(rec.name)}</button>` : ' Não há essa cor na paleta atual.'}</em>`;
+}
 function rowHtml(l, i) {
   const er = errors[l.id] || {}, vols = allVolumes(l.name);
   return `<li class="row" data-id="${l.id}">
@@ -62,13 +69,13 @@ function rowHtml(l, i) {
     <details class="more"><summary>Mais detalhes (opcional)</summary><div class="r-more">
       <label class="f"><span>Fabricante</span><input data-f="maker" value="${esc(l.maker)}" autocomplete="off"></label>
       <label class="f"><span>Kit ou setor (agrupa em um set)</span><input data-f="kit" value="${esc(l.kit)}" placeholder="Ex.: Kit Infarto" autocomplete="off"></label>
-      <div class="f"><span>Cor do Open Set</span><div class="chips2">${COLORS.filter((c) => !c.stripe).map((c) => `<button type="button" class="dotc ${l.color === c.id ? 'on' : ''}" data-a="color" data-v="${c.id}" style="background:${c.hex}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}</div></div></div></details>
+      <div class="f"><span>Cor do Open Set</span><div class="chips2">${COLORS.filter((c) => !c.stripe || c.id === recommendedColor(l.name) || c.id === l.color).map((c) => `<button type="button" class="dotc ${l.color === c.id ? 'on' : ''}" data-a="color" data-v="${c.id}" style="background:${c.stripe ? `repeating-linear-gradient(135deg,${c.hex} 0 4px,${c.stripe} 4px 7px)` : c.hex}" aria-label="${c.name}" title="${c.name}"></button>`).join('')}</div>${corHint(l)}</div></div></details>
     <p class="r-res" data-res></p></li>`;
 }
 function listHtml() {
   return `<form class="as" novalidate onsubmit="return false"><header class="as-h"><div><h2 id="as-title">Monte seu MAD.U SET pela sua lista</h2><p>Conte o que você guarda. A gente calcula quantos módulos e sets você precisa e mostra em 3D.</p></div><button type="button" class="x big" data-a="close" aria-label="Fechar">✕</button></header>
     <div class="as-scroll"><datalist id="dl-names">${allNames().map((n) => `<option value="${esc(n)}">`).join('')}</datalist>
-      <div class="as-tools"><button type="button" class="ghost sm" data-a="csv-tpl">Baixar planilha modelo</button><label class="ghost sm filebtn">Importar planilha (.csv)<input type="file" accept=".csv,text/csv" data-a="csv-file" hidden></label></div>
+<div class="as-tools"><button type="button" class="ghost sm" data-a="recolor">Aplicar cores recomendadas</button><button type="button" class="ghost sm" data-a="csv-tpl">Baixar planilha modelo</button><label class="ghost sm filebtn">Importar planilha (.csv)<input type="file" accept=".csv,text/csv" data-a="csv-file" hidden></label></div>
       <ol class="rows">${lines.map(rowHtml).join('')}</ol>
       <button type="button" class="add" data-a="add">+ Adicionar medicamento</button></div>
     <footer class="as-f"><div class="as-live" aria-live="polite" id="as-live"></div><button type="button" class="pri" data-a="calc">Calcular meu set</button></footer></form>`;
@@ -84,6 +91,12 @@ function updateLive() {
 }
 
 /* ---------------- resultado ---------------- */
+/* Se algum kit é grande (8 módulos ou mais), o cliente pode dividir em sets menores (4 ou 2 módulos). */
+function splitHtml(r) {
+  const mc = Math.max(0, ...r.kits.map((k) => k.moduleCount)); if (mc < DIVIDIR.aPartirDe) return '';
+  const opt = (v, t) => `<button type="button" class="sg ${splitSize === v ? 'on' : ''}" data-a="split" data-v="${v}" aria-pressed="${splitSize === v}">${t}</button>`;
+  return `<div class="f"><span>Como dividir os módulos?</span><div class="seg" role="group" aria-label="Divisão em sets">${opt(0, 'Um set só')}${DIVIDIR.tamanhos.map((n) => opt(n, `Sets de ${n} módulos`)).join('')}</div><em class="help">Sets menores são mais leves e fáceis de levar. O total de módulos é o mesmo.</em></div>`;
+}
 function resultHtml() {
   const r = result, t = r.totals;
   const kits = r.kits.map((k, ki) => `<li class="kit"><div><b>${esc(k.name)}</b><span>${k.pieces} Open Sets · ${k.moduleCount} ${k.moduleCount === 1 ? 'módulo' : 'módulos'}</span></div>
@@ -93,6 +106,7 @@ function resultHtml() {
   const notes = [...r.pending.map((p) => `${esc(p.line.name)}: ${p.why}.`), ...r.warnings.map(esc)];
   return `<form class="as" novalidate onsubmit="return false"><header class="as-h"><div><h2 id="as-title">Seu MAD.U SET sob medida</h2><p>Esta é a nossa proposta com base na sua lista. A MAD.U confirma tudo com você antes de produzir.</p></div><button type="button" class="x big" data-a="close" aria-label="Fechar">✕</button></header>
     <div class="as-scroll"><div class="kpis"><div><b>${t.sets}</b><span>${t.sets === 1 ? 'set' : 'sets'}</span></div><div><b>${t.modules}</b><span>módulos</span></div><div><b>${t.pieces}</b><span>Open Sets</span></div><div><b>${t.ampoules}</b><span>ampolas</span></div></div>
+      ${splitHtml(r)}
       <ul class="kits">${kits}</ul>
       <div class="tw"><table><thead><tr><th>Medicamento</th><th>Ampolas</th><th>Open Sets</th></tr></thead><tbody>${rows}</tbody></table></div>
       ${notes.length ? `<div class="note warn"><span><b>Pontos a confirmar</b><br>${notes.join('<br>')}</span></div>` : ''}
@@ -195,6 +209,9 @@ async function onClick(e) {
   else if (a === 'size' && l) { l.size = b.dataset.v; save(); render(); }
   else if (a === 'color' && l) { l.color = b.dataset.v; save(); render(); }
   else if ((a === 'inc' || a === 'dec') && l) { l.qty = Math.max(1, (+l.qty || 0) + (a === 'inc' ? 1 : -1)); b.closest('.step').querySelector('input').value = l.qty; save(); updateLive(); }
+  else if (a === 'recolor') { let ok = 0, sem = 0; lines.filter((x) => x.name.trim()).forEach((x) => { const c = recommendedColor(x.name); if (c) { x.color = c; ok++; } else sem++; }); save(); render();
+    const live = dlg.querySelector('#as-live'); if (live) live.innerHTML = `<span>${ok} ${ok === 1 ? 'medicamento ficou' : 'medicamentos ficaram'} na cor do padrão ISO 26825.${sem ? ` ${sem} sem cor no padrão: mantivemos a que estava.` : ''} Confira e ajuste se quiser.</span>`; }
+  else if (a === 'split') { splitSize = +b.dataset.v; result = compute(); render(); }
   else if (a === 'csv-tpl') csvTemplate();
   else if (a === 'calc') { const v = validate(); if (v !== true) { render(); dlg.querySelector(`[data-id="${v}"]`)?.scrollIntoView({ block: 'center' }); return; }
     result = compute(); if (!result.totals.pieces) { errors = {}; render(); dlg.querySelector('#as-live').innerHTML = '<span class="err">Nenhum item pôde ser calculado ainda. Informe o tipo de ampola dos medicamentos.</span>'; return; }
