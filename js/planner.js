@@ -84,7 +84,14 @@ export function splitBases(n) {
 }
 
 /** lines: [{id,name,strength,maker,type,qty,kit,color}] -> plano completo. */
-export function planOrder(lines, cat) {
+/** Divide `n` módulos em sets de `size` módulos (o resto vira o menor conjunto de bases). size 0 = automático. */
+export function splitBy(n, size) {
+  if (!size || size >= n) return splitBases(n);
+  const full = Math.floor(n / size), rest = n - full * size;
+  return [...Array(full).fill(size), ...(rest ? splitBases(rest) : [])];
+}
+
+export function planOrder(lines, cat, splitSize = 0) {
   const perLine = new Map(), kitMap = new Map(), pending = [], warnings = [];
   for (const l of lines) {
     const q = Math.floor(+l.qty);
@@ -99,7 +106,7 @@ export function planOrder(lines, cat) {
   }
   const kits = []; let tight = 0;
   for (const [name, items] of kitMap) {
-    const mods = pack(items, cat), bases = splitBases(mods.length); let i = 0;
+    const mods = pack(items, cat), bases = splitBy(mods.length, splitSize); let i = 0;
     if (mods.length === 1) warnings.push(`"${name}" cabe em 1 módulo, mas a base de 1 módulo ainda não tem modelo 3D: usamos a de 2 módulos.`);
     const sets = bases.map((b) => { const ms = mods.slice(i, i + b); i += b; while (ms.length < b) ms.push(newMod()); return { base: b, modules: ms }; });
     mods.forEach((m) => { const ps = m.slots.filter(Boolean).map((id) => cat[id]); const free = 187.37 - ps.reduce((t, p) => t + p.d, 0); if (new Set(ps.map((p) => p.frac)).size > 1 && free < 0.5) tight++; });
