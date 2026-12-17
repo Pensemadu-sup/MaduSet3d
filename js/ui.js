@@ -1,4 +1,5 @@
 import { dimsLabel } from './juntar.js';
+import { allKits, kitLine, kitLabel } from './kits.js';
 import { MODULE, COLORS, BASES, BASE_DIMS, ENGRAVING, FRACTIONS, PROVISIONAL_BASES } from './config.js';
 import { canPlace, fmt, fitsInFree, fracSummary } from './compat.js';
 import { findTarget, nextBase } from './expand.js';
@@ -115,13 +116,16 @@ export function stepEngrave(s, a, cat) {
 
 /* ---------------- 5. Resumo ---------------- */
 export function stepSummary(s, a, cat, img) {
-  const n = s.modules.length; const rows = []; let total = 0, engraved = 0;
-  s.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++; if ((m.texts?.[si] || '').trim()) engraved++;
-    rows.push(`<tr><td>${moduleLabel(mi, n)}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td><td>${esc(m.texts?.[si] || '—')}</td></tr>`); }));
+  const kits = allKits(s), n = s.modules.length, rows = []; let total = 0, engraved = 0;
+  kits.forEach((k, ki) => k.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; const p = cat[id]; total++; if ((m.texts?.[si] || '').trim()) engraved++;
+    const where = kits.length > 1 ? `${kitLabel(ki)} · Módulo ${mi + 1}` : moduleLabel(mi, n);
+    rows.push(`<tr><td>${where}</td><td><b>${esc(p.model)}</b> ${p.frac}<small>${esc(p.desc)}</small></td><td>${fmt(p.w)} × ${fmt(p.d)} × ${fmt(p.h)}</td><td><i class="dot" style="${swatchStyle(colorOf(m.colors[si]))}"></i>${colorOf(m.colors[si]).name}</td><td>${esc(m.texts?.[si] || '—')}</td></tr>`); })));
+  const kitsHtml = kits.length > 1 ? `<div class="kitlist"><b>Kits do pedido</b><ul>${kits.map((k, i) => `<li>${esc(kitLine(k, i))}</li>`).join('')}</ul>${kits.some((k) => k.base === 1) ? '<small>Módulos soltos viram kits de 1 módulo.</small>' : ''}</div>` : '';
   const bs = { catalog: dimsLabel(s.base, s.cells) };
   return `<h2>Resumo da configuração</h2>
   ${img ? `<img class="snap" src="${img}" alt="Visualização final do seu MAD.U SET">` : ''}
   <dl class="kv"><div><dt>Base</dt><dd>${s.base} módulos · ${bs.catalog}${s.initialBase !== s.base ? `<small>escolhida: ${s.initialBase} · ampliada para ${s.base}</small>` : ''}</dd></div><div><dt>Open Sets</dt><dd>${total} ${total === 1 ? 'peça' : 'peças'}</dd></div><div><dt>Gravações</dt><dd>${engraved} ${engraved === 1 ? 'peça' : 'peças'}</dd></div></dl>
+  ${kitsHtml}
   ${total ? `<div class="tw"><table><thead><tr><th>Módulo</th><th>Open Set</th><th>Medidas (mm)</th><th>Cor</th><th>Gravação</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>` : '<p class="lead">Nenhum Open Set adicionado ainda.</p>'}
   <div class="rowbtns stack"><button class="pri big wa" data-act="whats" ${total ? '' : 'disabled'}>Pedir orçamento no WhatsApp</button><button class="pri big cart" data-act="cart" ${total ? '' : 'disabled'}>Adicionar ao carrinho</button><button data-act="copy">Copiar configuração (JSON)</button><a class="btn" data-act="dl" download="madu-set.png" ${img ? `href="${img}"` : ''}>Baixar imagem</a><button class="ghost" data-act="reset">Reiniciar montagem</button></div>`;
 }

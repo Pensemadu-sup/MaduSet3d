@@ -27,10 +27,16 @@
       <div class="views" role="group" aria-label="Vistas">
         <button data-view="persp" type="button">Perspectiva</button><button data-view="top" type="button">Superior</button>
         <button data-view="front" type="button">Frontal</button><button data-view="side" type="button">Lateral</button>
+        <button id="moveBtn" type="button" data-act="mover">Mover módulos</button>
       </div>
       <div id="modbadge" class="modbadge" aria-live="polite"></div>
-     <div id="setbar" class="setbar" role="group" aria-label="Sets do pedido" hidden></div>
+     <div id="setbar" class="setbar" role="group" aria-label="Kits do pedido" hidden></div>
            <div id="joinpanel" class="joinpanel" hidden></div>
+      <div id="minimap" class="minimap" aria-label="Como a montagem vai ficar" hidden></div>
+      <div id="movebar" class="movebar" role="toolbar" aria-label="Mover módulos" hidden>
+        <span id="movecount">Nenhum módulo selecionado</span>
+        <button type="button" data-act="moverundo" disabled>Desfazer</button><button type="button" class="pri" data-act="moverdone">Concluir</button>
+      </div>
       <div id="selbar" class="selbar" role="toolbar" aria-label="Peça selecionada" hidden></div>
       <p class="hint">Arraste para girar · role ou pince para o zoom · clique numa peça para selecionar</p>
       <div class="loader" aria-hidden="true"><i></i></div>

@@ -1,5 +1,6 @@
 // Assistente "Montar pela minha lista": o cliente informa medicamentos e quantidades; o planner calcula Open Sets,
 // módulos e sets; o resultado abre em 3D e vai para a MAD.U como planilha + mensagem de WhatsApp.
+import { allKits, kitLabel, kitLine } from './kits.js';
 import { COLORS, ASSISTANT, BASE_DIMS, DIVIDIR } from './config.js';
 import { holeTypes, kindOf, planOrder, splitBases } from './planner.js';
 import { loadCores, classOf, recommendedColor } from './cores.js';
@@ -169,11 +170,12 @@ async function sendWhats(defs = orderDefs(), notify = msg, extra = []) {
 
 /** Pedido de orçamento a partir da montagem feita no configurador 3D (etapa Resumo). */
 export function sendConfig(state, notify, extra = []) {
-  const rows = [['Módulo', 'Open Set', 'Fração', 'Medidas (mm)', 'Cor', 'Gravação']]; let total = 0;
-  state.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; total++; const p = cat[id];
-    rows.push([mi + 1, p.model, p.frac, `${p.w} × ${p.d} × ${p.h}`, COLORS.find((c) => c.id === m.colors[si])?.name || '', m.texts?.[si] || '']); }));
-  const resumo = [['Montagem MAD.U SET (configurador 3D)'], ['Data', new Date().toLocaleString('pt-BR')], ['Base', `${state.base} módulos (${dimsLabel(state.base, state.cells)})`], ['Base inicial escolhida', `${state.initialBase} módulos`], ['Open Sets', total]];
-  return sendWhats([['Resumo', resumo, [24, 40]], ['Montagem', rows, [9, 16, 8, 22, 14, 36]]], notify, extra);
+  const kits = allKits(state), rows = [['Kit', 'Módulo', 'Open Set', 'Fração', 'Medidas (mm)', 'Cor', 'Gravação']]; let total = 0;
+  kits.forEach((k, ki) => k.modules.forEach((m, mi) => m.slots.forEach((id, si) => { if (!id) return; total++; const p = cat[id];
+    rows.push([kitLabel(ki), mi + 1, p.model, p.frac, `${p.w} × ${p.d} × ${p.h}`, COLORS.find((c) => c.id === m.colors[si])?.name || '', m.texts?.[si] || '']); })));
+  const resumo = [['Montagem MAD.U SET (configurador 3D)'], ['Data', new Date().toLocaleString('pt-BR')], ['Kits', kits.length], ...(kits.length === 1 ? [['Base inicial escolhida', `${state.initialBase} módulos`]] : []),
+    ...kits.map((k, i) => [kitLabel(i), kitLine(k, i).split(' · ').slice(1).join(' · ')]), ['Open Sets', total]];
+  return sendWhats([['Resumo', resumo, [24, 40]], ['Montagem', rows, [8, 9, 16, 8, 22, 14, 36]]], notify, extra);
 }
 
 /* ---------------- CSV de entrada ---------------- */

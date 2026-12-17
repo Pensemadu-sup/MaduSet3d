@@ -6,11 +6,13 @@ import { findTarget, nextBase, compact } from './expand.js';
 import { COLORS, ENGRAVING, MODULE } from './config.js';
 import * as UI from './ui.js';
 import { initAssistant, sendConfig } from './form.js';
+import { initMover } from './mover.js';
+import { allKits, kitNote } from './kits.js';
 
 const $ = (q) => document.querySelector(q);
 const STEPS = ['Base', 'Open Sets', 'Cores', 'Gravação', 'Resumo'];
 const state = { base: null, initialBase: null, modules: [], selection: null, activeColor: 'laranja', step: 1, snapshot: null, plan: null, cells: null };
-let catalog, viewer;
+let catalog, viewer, mover;
 const newModule = () => ({ frac: null, slots: Array(6).fill(null), colors: Array(6).fill(null), texts: Array(6).fill('') });
 
 /* ---------- toast ---------- */
@@ -60,12 +62,12 @@ async function applyCells(cells) {
   state.selection = state.selection || { mod: 0, slot: null };
   commit();
 }
-/* Lista as formas de juntar cada par de sets. */
+/* Lista as formas de juntar cada par de kits. */
 function drawJoin() {
   const p = state.plan, cur = (k) => (k === p.idx ? { base: state.base, cells: state.cells, modules: state.modules } : p.sets[k]), opts = [];
   for (let i = 0; i < p.sets.length; i++) for (let j = i + 1; j < p.sets.length; j++) for (const modo of ['cima', 'lado']) {
     const r = joinSets(cur(i), cur(j), modo);
-    opts.push(`<button type="button" data-act="juntarpar" data-i="${i}" data-j="${j}" data-m="${modo}"><b>Set ${i + 1} + Set ${j + 1}</b><small>${modo === 'cima' ? `Set ${j + 1} embaixo do Set ${i + 1}` : `Set ${j + 1} ao lado do Set ${i + 1}`} · ${r.cells ? 'formato especial' : 'base padrão'} de ${r.base} módulos</small></button>`);
+    opts.push(`<button type="button" data-act="juntarpar" data-i="${i}" data-j="${j}" data-m="${modo}"><b>Kit ${i + 1} + Kit ${j + 1}</b><small>${modo === 'cima' ? `Kit ${j + 1} embaixo do Kit ${i + 1}` : `Kit ${j + 1} ao lado do Kit ${i + 1}`} · ${r.cells ? 'formato especial' : 'base padrão'} de ${r.base} módulos</small></button>`);
   }
   $('#joinpanel').innerHTML = `<p>Juntar em uma base só:</p>${opts.join('')}`;
 }
@@ -76,6 +78,12 @@ async function loadPlan(set, plan) {
   state.selection = { mod: 0, slot: null };
   if (set.cells) await applyCells(set.cells); else await applyBase(set.base);
   go(2, true);
+}
+/** Aplica a lista de kits (ordem de leitura) como pedido: o kit `idx` fica em edição; mantém a etapa atual. */
+async function applyKits(kits, idx) {
+  const step = state.step;
+  await loadPlan(kits[idx], { sets: kits, idx });
+  go(step, true);
 }
 const chooseBase = async (n) => { state.plan = null; state.initialBase = n; await applyBase(n); };
 async function expandTo(nb) { const from = state.base; await applyBase(nb); toast(`Estrutura ampliada: ${from} → ${nb} módulos.`, 'ok'); pulse(); }
@@ -133,12 +141,15 @@ const A = {
     state.modules = r.modules; state.initialBase = r.base; state.selection = { mod: 0, slot: null };
     if (r.cells) await applyCells(r.cells); else await applyBase(r.base);
     toast(`Módulo ${i + 1} excluído · ${r.base} módulos.`, '', { label: 'Desfazer', fn: () => restore(before) }); },
+  mover: () => (mover.active ? mover.exit(true) : mover.enter()),
+  moverdone: () => mover.exit(true),
+  moverundo: () => mover.undo(),
   juntar: () => { const j = $('#joinpanel'); j.hidden = !j.hidden; if (!j.hidden) drawJoin(); },
   juntarpar: async (el) => { const p = state.plan, i = +el.dataset.i, j = +el.dataset.j; if (!p) return;
     p.sets[p.idx] = { base: state.base, cells: state.cells, modules: state.modules };
     const merged = joinSets(p.sets[i], p.sets[j], el.dataset.m);
     p.sets = p.sets.filter((_, k) => k !== j).map((x, k) => (k === i ? merged : x)); p.idx = i; $('#joinpanel').hidden = true;
-    await loadPlan(merged, p); toast(`Sets juntados: ${merged.cells ? 'formato especial' : 'base'} de ${merged.base} módulos.`); },
+    await loadPlan(merged, p); toast(`Kits juntados: ${merged.cells ? 'formato especial' : 'base'} de ${merged.base} módulos.`); },
   plan: async (el) => { const p = state.plan, i = +el.dataset.i; if (!p || i === p.idx) return;
     p.sets[p.idx] = { base: state.base, cells: state.cells, modules: state.modules }; p.idx = i; await loadPlan(p.sets[i], p); },
   home: (el) => { const has = state.modules.some((m) => m.slots.some(Boolean));
@@ -152,8 +163,8 @@ const A = {
     if (window.MADU_CART && typeof window.MADU_CART.addItem === 'function') window.MADU_CART.addItem(payload);
     toast('Configuração pronta. A integração com o carrinho da loja ainda precisa ser conectada.', 'ok'); },
   whats: async () => {
-    if (!state.modules.some((m) => m.slots.some(Boolean))) return;
-    let photo = null; try { photo = await topPhoto(); } catch (e) { console.error(e); }
+    if (!allKits(state).some((k) => k.modules.some((m) => m.slots.some(Boolean)))) return;
+    let photo = null; if (!state.plan) { try { photo = await topPhoto(); } catch (e) { console.error(e); } }   // a foto mostra um kit só: com vários kits, vai só a planilha
     sendConfig(state, (t, k, html) => toast(html ? t.replace(/<[^>]+>/g, '') : t, k), photo ? [photo] : []);
   },
   copy: async () => { const txt = JSON.stringify(buildPayload(), null, 2); try { await navigator.clipboard.writeText(txt); toast('Configuração copiada.', 'ok'); } catch { const ta = document.createElement('textarea'); ta.value = txt; document.body.append(ta); ta.select(); try { document.execCommand('copy'); toast('Configuração copiada.', 'ok'); } catch { toast('Não foi possível copiar automaticamente.', 'err'); } ta.remove(); } },
@@ -161,11 +172,12 @@ const A = {
 export function buildPayload() {
   return { schema: 'madu-set-config/1', base: { initialModules: state.initialBase, modules: state.base, expanded: state.base !== state.initialBase, cells: state.cells },
     modules: state.modules.map((m, i) => ({ index: i + 1, fraction: m.frac, items: m.slots.map((id, si) => id && { openSet: id, model: catalog[id].model, fraction: catalog[id].frac, sizeMm: [catalog[id].w, catalog[id].d, catalog[id].h], color: m.colors[si], engraving: m.texts?.[si] || null }).filter(Boolean) })),
+    kits: allKits(state).map((k, i) => ({ index: i + 1, modules: k.base, shape: kitNote(k), cells: k.cells })),
     engravingAreaConfirmed: !ENGRAVING.provisional };
 }
 
 /* ---------- navegação ---------- */
-function canGo(step) { if (step === 1) return true; if (!state.base) return false; if (step >= 3 && !state.modules.some((m) => m.slots.some(Boolean))) return false; return true; }
+function canGo(step) { if (step === 1) return true; if (!state.base) return false; if (step >= 3 && !allKits(state).some((k) => k.modules.some((m) => m.slots.some(Boolean)))) return false; return true; }
 function go(step, force) {
   if (!force && !canGo(step)) { toast(!state.base ? 'Escolha uma base primeiro.' : 'Adicione ao menos um Open Set primeiro.', 'err'); return; }
   state.step = step;
@@ -186,10 +198,10 @@ function render() {
   const pieces = state.modules.reduce((a, m) => a + m.slots.filter(Boolean).length, 0);
   $('#app').classList.toggle('has-base', !!state.base); $('#homeTop').hidden = !state.base;
   const sb = $('#setbar'), pl = state.plan; sb.hidden = !(pl && state.base);
-  if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Set ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('') + '<button type="button" class="join" data-act="juntar">Juntar</button>';
+  if (pl) sb.innerHTML = pl.sets.map((s, i) => `<button type="button" class="${i === pl.idx ? 'on' : ''}" data-act="plan" data-i="${i}" aria-pressed="${i === pl.idx}">Kit ${i + 1}<small>${i === pl.idx ? state.base : s.base} módulos</small></button>`).join('') + '<button type="button" class="join" data-act="juntar">Juntar</button>';
   if (!pl) $('#joinpanel').hidden = true;
-  if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} módulos</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
-  $('#count').textContent = state.base ? `${state.base} módulos · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
+  if (state.base) $('#modbadge').innerHTML = `<span>Base inicial: ${state.initialBase}</span><b>${state.base} ${state.base === 1 ? 'módulo' : 'módulos'}</b>` + (state.base !== state.initialBase ? `<span>ampliada automaticamente</span>` : '');
+  $('#count').textContent = state.base ? `${state.base} ${state.base === 1 ? 'módulo' : 'módulos'} · ${pieces} ${pieces === 1 ? 'peça' : 'peças'}` : 'Escolha uma base';
   renderSelbar();
   const onRow = body.querySelector('.eg.on'); if (onRow && state.step === 4) onRow.scrollIntoView({ block: 'nearest' });
 }
@@ -203,7 +215,7 @@ function renderSelbar() {
   bar.innerHTML = `<span class="sb-dot" style="${UI.swatchStyle(c)}"></span><span class="sb-t"><b>${p.model} · ${p.frac}</b><small>${UI.moduleLabel(s.mod, state.modules.length)} · ${fmt(p.d)} mm</small></span>`
     + `<button class="sb-del" type="button" data-act="remove" aria-label="Excluir esta peça">${TRASH}Excluir</button><button class="sb-x" type="button" data-act="deselect" aria-label="Fechar seleção">✕</button>`;
 }
-function commit() { render(); viewer.sync(state); }
+function commit() { render(); if (!mover?.active) viewer.sync(state); }
 
 /* ---------- boot ---------- */
 async function boot() {
@@ -218,10 +230,11 @@ async function boot() {
       commit(); } });
     document.fonts?.ready?.then(() => viewer.invalidateText(state));
     initAssistant({ catalog, loadPlan, button: $('#openAssist') });
+    mover = initMover({ viewer, state, toast, applyKits, $ });
   } catch (e) { console.error(e); $('#viewer').innerHTML = '<div class="fallback"><b>Não foi possível iniciar o 3D.</b><span>Seu navegador precisa de WebGL. Tente atualizar o navegador ou abrir em outro.</span></div>'; return; }
   document.addEventListener('click', (e) => { const el = e.target.closest('[data-act]'); if (!el || el.disabled) return; const f = A[el.dataset.act]; if (f) { if (el.tagName === 'A') { /* download nativo */ if (!el.href) e.preventDefault(); return; } f(el); } });
   document.addEventListener('keydown', (e) => {
-    if (e.target.closest('input,textarea') || state.step > 4 || state.selection?.slot == null) return;
+    if (e.target.closest('input,textarea') || state.step > 4 || state.selection?.slot == null || mover?.active) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); A.remove(); } else if (e.key === 'Escape') A.deselect();
   });
   const body = $('#panelBody');   // gravação: digitar não re-renderiza o painel (mantém o foco)
@@ -250,4 +263,4 @@ async function boot() {
   render(); $('#app').classList.remove('boot');
 }
 boot();
-window.__madu = { state, get viewer() { return viewer; } };
+window.__madu = { state, get viewer() { return viewer; }, get mover() { return mover; } };

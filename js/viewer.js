@@ -257,17 +257,124 @@ export class Viewer {
     if (!animate) { this.camera.position.copy(toPos); this.controls.target.copy(target); this.camera.lookAt(target); this.controls.update(); this.tween = null; return; }
     this.tween = { t0: performance.now(), dur: 650, fromP: this.camera.position.clone(), toP: toPos, fromT: this.controls.target.clone(), toT: target };
   }
+  /* ---------- modo mesa (Mover módulos): módulos soltos, cada um com posição própria ---------- */
+  async enterMesa(mods) {
+    const [b1, mg] = await Promise.all([loadBase(1), this.modGeo ? this.modGeo : (this.modGeo = loadModuleGeo())]);
+    this.clearAll(false); this.baseN = 'mesa'; this.userMoved = false;
+    this.mesa = { mods, groups: new Map(), mg, plateGeo: b1.plateGeo, decor: new THREE.Group(), labelTex: new Map() };
+    this.root.add(this.mesa.decor);
+    const xs = mods.map((m) => m.x), zs = mods.map((m) => m.z);   // bounds com folga para "brincar" em volta
+    const px = MODULE.outerW * 2, pz = MODULE.outerD * 0.95;
+    const w = Math.max(...xs) - Math.min(...xs) + MODULE.outerW + 2 * px, d = Math.max(...zs) - Math.min(...zs) + MODULE.outerD + 2 * pz;
+    this.bounds = { w, d, cx: (Math.max(...xs) + Math.min(...xs)) / 2, cz: (Math.max(...zs) + Math.min(...zs)) / 2 };
+    const r = Math.max(w, d) * 0.75;
+    Object.assign(this.key.shadow.camera, { left: -r, right: r, top: r, bottom: -r, near: 10, far: 2500 });
+    this.key.shadow.camera.updateProjectionMatrix();
+    this.key.position.set(this.bounds.cx - r * 0.6, 900, this.bounds.cz + r * 0.9); this.key.target.position.set(this.bounds.cx, 0, this.bounds.cz);
+    this.controls.minDistance = r * 0.3; this.controls.maxDistance = r * 6;
+    this.controls.enableRotate = false; this.controls.mouseButtons.LEFT = null;   // botão esquerdo é do modo mover (nem girar nem mover a câmera com Ctrl)
+    this.setView('top', true);
+  }
+  /** Posiciona/cria os módulos da mesa, desenha as peças e os destaques. view: { selected:Set, labels:[{text,x,z}], ghosts:[{x,z}], instant } */
+  async setMesa(mods, view = {}) {
+    const M = this.mesa; if (!M) return; M.mods = mods;
+    const alive = new Set(mods.map((m) => m.id));
+    for (const [id, g] of M.groups) if (!alive.has(id)) { this.root.remove(g); M.groups.delete(id); }
+    this.mesaInv = this.mesaInv || new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+    mods.forEach((m, i) => {
+      let g = M.groups.get(m.id);
+      if (!g) {
+        g = new THREE.Group();
+        const plate = new THREE.Mesh(M.plateGeo, this.baseMat), mod = new THREE.Mesh(M.mg, this.baseMat);
+        plate.castShadow = plate.receiveShadow = mod.castShadow = mod.receiveShadow = true;
+        const pk = new THREE.Mesh(new THREE.BoxGeometry(MODULE.outerW, MODULE.h, MODULE.outerD), this.mesaInv); pk.position.y = MOD_Y;
+        g.add(plate, mod, pk); g.userData.picker = pk; this.root.add(g); M.groups.set(m.id, g);
+      }
+      g.position.set(m.x, 0, m.z); g.userData.picker.userData.mod = i;
+    });
+    this.pickers = mods.map((m) => M.groups.get(m.id).userData.picker);
+    this.layout = mods.map((m) => [m.x, m.z]);
+    await this.sync({ modules: mods.map((m) => m.data), selection: null });
+    if (view.instant) for (const pc of this.pieces.values()) { pc.position.x = pc.userData.tx; pc.position.z = pc.userData.tz; }
+    this.mesaDecor(mods, view);
+  }
+  mesaDecor(mods, view) {
+    const M = this.mesa, d = M.decor, byId = new Map(mods.map((m) => [m.id, m]));
+    for (const c of [...d.children]) { d.remove(c); if (!c.isSprite) c.geometry.dispose(); c.material.dispose(); }
+    for (const id of view.selected || []) {
+      const m = byId.get(id); if (!m) continue;
+      const l = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(MODULE.outerW + 1.6, MODULE.h + 1.6, MODULE.outerD + 1.6)), new THREE.LineBasicMaterial({ color: SEL }));
+      l.position.set(m.x, MOD_Y, m.z); d.add(l);
+    }
+    for (const g of view.ghosts || []) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(MODULE.outerW, MODULE.h, MODULE.outerD), new THREE.MeshBasicMaterial({ color: SEL, transparent: true, opacity: 0.28, depthWrite: false }));
+      b.position.set(g.x, MOD_Y, g.z); d.add(b);
+    }
+    M.handleSprites = []; M.handles = view.handles || [];
+    if (M.handles.length && !M.plusTex) {
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+      g.fillStyle = '#7B75B1'; g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#fff'; g.lineWidth = 6; g.lineCap = 'round'; g.beginPath(); g.moveTo(32, 18); g.lineTo(32, 46); g.moveTo(18, 32); g.lineTo(46, 32); g.stroke();
+      M.plusTex = new THREE.CanvasTexture(cv); M.plusTex.colorSpace = THREE.SRGBColorSpace;
+    }
+    M.handles.forEach((h, i) => {
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.plusTex, depthTest: false, toneMapped: false, transparent: true, opacity: 0.92 }));
+      sp.scale.set(46, 46, 1); sp.position.set(h.x, TOP_Y + 2, h.z); sp.renderOrder = 11; sp.userData.handle = i; d.add(sp); M.handleSprites.push(sp);
+    });
+    for (const lb of view.labels || []) {
+      let tex = M.labelTex.get(lb.text);
+      if (!tex) {
+        const cv = document.createElement('canvas'); cv.width = 256; cv.height = 64; const g = cv.getContext('2d');
+        g.fillStyle = '#1E1B1F'; g.beginPath(); g.roundRect(4, 4, 248, 56, 28); g.fill();
+        g.fillStyle = '#fff'; g.font = '700 34px Poppins, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(lb.text, 128, 34);
+        tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; M.labelTex.set(lb.text, tex);
+      }
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
+      sp.scale.set(100, 25, 1); sp.position.set(lb.x, TOP_Y + 4, lb.z); sp.renderOrder = 10; d.add(sp);
+    }
+  }
+  /** Índice do botão "+" sob o ponteiro (ou null). */
+  pickHandle(e) {
+    if (!this.mesa?.handleSprites?.length) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+    const h = rc.intersectObjects(this.mesa.handleSprites, false)[0];
+    return h ? h.object.userData.handle : null;
+  }
+  exitMesa() {
+    this.clearAll(false); this.mesa = null; this.baseN = null; this.pickers = []; this.controls.enableRotate = true; this.controls.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+  }
+  /** id do módulo da mesa sob o ponteiro (ou null). */
+  pickMod(e) {
+    if (!this.mesa) return null;
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+    const h = rc.intersectObjects(this.pickers, false)[0];
+    return h ? this.mesa.mods[h.object.userData.mod]?.id ?? null : null;
+  }
+  /** Ponto do plano dos módulos (y = meia altura) sob o ponteiro, em mm. */
+  groundPoint(e) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), this.camera);
+    const p = new THREE.Vector3(); return rc.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -MOD_Y), p) ? { x: p.x, z: p.z } : null;
+  }
+  /** Posição (x, z em mm) na tela, em coordenadas de cliente. */
+  toScreen(x, z) {
+    const r = this.renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, MOD_Y, z).project(this.camera);
+    return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
+  }
+
   /* ---------- interação ---------- */
   bindPointer() {
     const dom = this.renderer.domElement; let down = null;
     dom.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
     dom.addEventListener('pointerup', (e) => {
-      if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
+      if (!down || this.mesa) { down = null; return; } const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const dt = performance.now() - down.t; down = null;
       if (moved < 6 && dt < 600) this.onPick?.(this.pick(e));
       else this.userMoved = true;
     });
     dom.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch' || e.buttons) return; dom.style.cursor = this.pick(e) ? 'pointer' : 'grab';
+      if (e.pointerType === 'touch' || e.buttons || this.mesa) return; dom.style.cursor = this.pick(e) ? 'pointer' : 'grab';
     });
   }
   pick(e) {
